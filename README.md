@@ -130,3 +130,9 @@ The manager indexes workload and ExternalSecret references and watches metadata.
 [Advanced contract](examples/advanced.yaml) shows secretType, exact case-insensitive URI host and scheme lists, offline JSON Schema, a single non-null YAML document, Docker auths structure, OpenSSH authorized keys or unencrypted private keys, and PostgreSQL/MySQL/Redis connection URLs. No network connectivity is tested. Only allow trusted authors to supply schemas.
 
 TLS checks support hostname, matching privateKey by key name and optional chain verification using system roots or a caKey in the same Secret. Trust in a bundled CA depends on the producer. JWT issuer and audience checks alone do not authenticate claims. Supply jwt.publicKey with a trusted PKIX public PEM for RS256, ES256 or EdDSA verification. Never store signing keys in the contract.
+
+## Shared API rules
+
+Use [namespaced templates and policies](examples/templates.yaml) or a [cluster template](examples/cluster-template.yaml). TemplateRef replaces inline requiredKeys and policyRef replaces inline policy. Supplying both forms or referencing unavailable objects results in RulesUnavailable. Updates are checked within the next scheduled minute. The offline CLI requires inline rules.
+
+A namespace Role cannot grant cluster template access. Explicitly bind a ClusterRole with get on selected clustersecretcontracttemplates via resourceNames, or use the cluster-wide installation. Restrict template editors like contract authors. The Go type for inline policy is now ValidationPolicy. The YAML policy fields are unchanged.

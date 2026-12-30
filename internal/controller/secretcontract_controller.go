@@ -75,6 +75,14 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	old := c.Status.DeepCopy()
 	c.Status = api.SecretContractStatus{SecretName: c.Spec.SecretRef.Name, ObservedGeneration: c.Generation, LastChangedTime: old.LastChangedTime, LastCheckedTime: old.LastCheckedTime}
 	key, allowed := r.secretKey(c)
+	if allowed && !r.resolve(ctx, c) {
+		if old.SecretName == key.Name && restarts(c.Spec) {
+			c.Status.WorkloadStatuses = old.WorkloadStatuses
+		}
+		condition(c, api.SecretContractReady, false, "Satisfied", "RulesUnavailable")
+		observe(c, false, 0)
+		return ctrl.Result{RequeueAfter: time.Minute}, r.publish(ctx, c, old)
+	}
 	if !allowed || !r.permittedRules(c) {
 		condition(c, api.SecretContractReady, false, "Satisfied", "ReferenceDenied")
 		observe(c, false, 0)
@@ -106,7 +114,7 @@ func (r *SecretContractReconciler) secretKey(c *api.SecretContract) (client.Obje
 func (r *SecretContractReconciler) evaluate(ctx context.Context, c *api.SecretContract, old *api.SecretContractStatus, secret *core.Secret, exists, remote bool) (ctrl.Result, error) {
 	ready, deadline := checkKeys(c, secret, exists)
 	interval := 10 * time.Minute
-	if remote || c.Spec.ExternalSecretRef != nil || len(c.Spec.WorkloadRefs) > 0 {
+	if remote || c.Spec.TemplateRef != nil || c.Spec.PolicyRef != nil || c.Spec.ExternalSecretRef != nil || len(c.Spec.WorkloadRefs) > 0 {
 		interval = time.Minute
 	}
 	interval -= time.Duration(rand.Int64N(int64(interval / 10)))

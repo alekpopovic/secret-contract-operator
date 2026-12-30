@@ -1,0 +1,13 @@
+apiVersion: secrets.platform.io/v1alpha1
+kind: ClusterSecretContractTemplate
+metadata: {name: platform-db}
+spec:
+  requiredKeys:
+    - {name: DATABASE_URL, format: URI}
+---
+apiVersion: secrets.platform.io/v1alpha1
+kind: SecretContract
+metadata: {name: billing}
+spec:
+  templateRef: {kind: ClusterSecretContractTemplate, name: platform-db}
+  secretRef: {name: billing}

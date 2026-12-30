@@ -40,6 +40,14 @@ rules:
 - apiGroups:
   - secrets.platform.io
   resources:
+  - clustersecretcontracttemplates
+  - secretcontractpolicies
+  - secretcontracttemplates
+  verbs:
+  - get
+- apiGroups:
+  - secrets.platform.io
+  resources:
   - secretcontracts
   verbs:
   - get

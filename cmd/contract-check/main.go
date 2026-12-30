@@ -34,6 +34,7 @@ func check(rules []byte, input io.Reader, out io.Writer) int {
 	const maxSize = 4 << 20
 	raw, err := io.ReadAll(io.LimitReader(input, maxSize+1))
 	if err != nil || len(raw) > maxSize || yaml.UnmarshalStrict(rules, &c) != nil ||
+		c.Spec.TemplateRef != nil || c.Spec.PolicyRef != nil ||
 		c.Kind != "SecretContract" || c.APIVersion != api.GroupVersion.String() || json.Unmarshal(raw, &s) != nil ||
 		s.Kind != "Secret" || s.APIVersion != "v1" || s.Name == "" || s.Name != c.Spec.SecretRef.Name ||
 		(c.Spec.SecretRef.Namespace != "" && c.Spec.SecretRef.Namespace != s.Namespace) ||

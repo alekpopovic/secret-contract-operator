@@ -82,6 +82,10 @@ const (
 // +kubebuilder:validation:XValidation:rule="!has(self.rotation) || !has(self.rotation.restartOnChange) || !self.rotation.restartOnChange || (has(self.workloadRefs) && size(self.workloadRefs)>0)",message="restart requires workloadRefs"
 // +kubebuilder:validation:XValidation:rule="!has(self.injection) || !has(self.injection.managed) || !self.injection.managed || (self.injection.enabled && self.injection.mode in ['EnvVars','EnvFrom'] && has(self.workloadRefs) && size(self.workloadRefs)>0)",message="managed injection requires enabled EnvVars or EnvFrom and workloadRefs"
 type SecretContractSpec struct {
+	// +optional
+	TemplateRef *TemplateReference `json:"templateRef,omitempty"`
+	// +optional
+	PolicyRef *PolicyReference `json:"policyRef,omitempty"`
 	// Expected Kubernetes Secret type.
 	// +optional
 	SecretType string `json:"secretType,omitempty"`
@@ -123,7 +127,7 @@ type SecretContractSpec struct {
 
 	// policy configures high-level validation behavior.
 	// +optional
-	Policy *SecretContractPolicy `json:"policy,omitempty"`
+	Policy *ValidationPolicy `json:"policy,omitempty"`
 }
 
 // LocalSecretReference defaults to the contract namespace.
@@ -286,8 +290,8 @@ type RotationPolicy struct {
 	RestartAnnotation string `json:"restartAnnotation,omitempty"`
 }
 
-// SecretContractPolicy configures high-level behavior flags.
-type SecretContractPolicy struct {
+// ValidationPolicy configures high-level behavior flags.
+type ValidationPolicy struct {
 	// failIfSecretMissing marks the contract invalid when the referenced Secret does not exist.
 	// +kubebuilder:default:=true
 	// +optional

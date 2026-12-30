@@ -2,6 +2,9 @@
 # since it depends on service name and namespace that are out of this kustomize package.
 # It should be run by config/default
 resources:
+- bases/secrets.platform.io_secretcontracttemplates.yaml
+- bases/secrets.platform.io_clustersecretcontracttemplates.yaml
+- bases/secrets.platform.io_secretcontractpolicies.yaml
 - bases/secrets.platform.io_secretcontracts.yaml
 # +kubebuilder:scaffold:crdkustomizeresource
 
