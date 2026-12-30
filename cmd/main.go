@@ -57,6 +57,7 @@ func init() {
 
 // nolint:gocyclo
 func main() {
+	disablePatterns := flag.Bool("disable-patterns", false, "Reject regex checks")
 	grants := map[string]bool{}
 	flag.Func("allow-secret-read", "Contract namespace/source namespace/Secret name", func(value string) error {
 		grants[value] = true
@@ -201,12 +202,13 @@ func main() {
 	}
 
 	reconciler := &controller.SecretContractReconciler{
-		Client:        mgr.GetClient(),
-		AllowMutation: allowMutation,
-		Workers:       workers,
-		Grants:        grants,
-		Reader:        mgr.GetAPIReader(),
-		Recorder:      mgr.GetEventRecorder("secret-contract-operator"),
+		Client:          mgr.GetClient(),
+		AllowMutation:   allowMutation,
+		DisablePatterns: *disablePatterns,
+		Workers:         workers,
+		Grants:          grants,
+		Reader:          mgr.GetAPIReader(),
+		Recorder:        mgr.GetEventRecorder("secret-contract-operator"),
 	}
 	if webhookCertPath != "" {
 		mgr.GetWebhookServer().Register("/validate", &admission.Webhook{Handler: admission.HandlerFunc(reconciler.Admit)})

@@ -1,0 +1,45 @@
+{{- if and .Values.admission.enabled .Values.admission.clusterIssuer }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Release.Name }}-webhook
+spec:
+  secretName: {{ required "tlsSecret required" .Values.admission.tlsSecret }}
+  dnsNames: ["{{ .Release.Name }}-webhook.{{ .Release.Namespace }}.svc"]
+  duration: 2160h
+  renewBefore: 360h
+  privateKey:
+    rotationPolicy: Always
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ .Values.admission.clusterIssuer }}
+---
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress]
+  ingress:
+    {{- if .Values.metrics.enabled }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.metricsNamespace }}
+      ports: [{port: 8443}]
+    {{- end }}
+    {{- if .Values.admission.enabled }}
+    - from:
+        - ipBlock:
+            cidr: {{ required "networkPolicy.apiServerCIDR required" .Values.networkPolicy.apiServerCIDR }}
+      ports: [{port: 9443}]
+    {{- end }}
+    {{- if not (or .Values.metrics.enabled .Values.admission.enabled) }}
+    []
+    {{- end }}
+{{- end }}

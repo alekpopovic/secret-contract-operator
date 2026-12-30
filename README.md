@@ -114,3 +114,9 @@ Run `make test-e2e` with Docker, Kind and kubectl. The suite creates a disposabl
 ## Delivery
 
 CI checks Go versions, generated files, race tests, lint, Helm and Kind. Dependabot tracks modules, container dependencies and workflow actions. The [release workflow](.github/workflows/release.yml) runs on semantic version tags, checks for fixable high and critical vulnerabilities and publishes a signed GHCR image with a Helm package and CycloneDX SBOM. The image build targets Linux amd64. A branch push does not publish a release.
+
+## Workload consent and hardening
+
+Before upgrading a mutating installation, annotate each workload's own metadata with `secret-contract.io/allow-mutation` listing exact comma-separated Secret names. This consent is required in addition to RBAC and both controller and contract opt-ins. Restrict access to that annotation. Remote grants always reject regex rules. Use `--disable-patterns` to reject local patterns too. Other validation outcomes remain sensitive.
+
+[Hardened Helm settings](examples/secure-values.yaml) require cert-manager with CA injection and a trusted ClusterIssuer. Supply the API server source CIDR as observed by your CNI. Verify webhook connectivity before enabling enforcement. The ingress policy allows the metrics namespace on 8443 and the configured control plane on 9443 when enabled. Keep cluster egress to the API server available.

@@ -1,0 +1,8 @@
+disablePatterns: true
+networkPolicy:
+  enabled: true
+  apiServerCIDR: 192.0.2.1/32
+admission:
+  enabled: true
+  tlsSecret: contract-webhook-tls
+  clusterIssuer: internal-ca

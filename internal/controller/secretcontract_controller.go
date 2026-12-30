@@ -41,11 +41,12 @@ import (
 
 type SecretContractReconciler struct {
 	client.Client
-	Grants        map[string]bool
-	AllowMutation bool
-	Workers       int
-	Reader        client.Reader
-	Recorder      events.EventRecorder
+	Grants          map[string]bool
+	AllowMutation   bool
+	DisablePatterns bool
+	Workers         int
+	Reader          client.Reader
+	Recorder        events.EventRecorder
 }
 
 // +kubebuilder:rbac:groups=secrets.platform.io,resources=secretcontracts,verbs=get;list;watch
@@ -61,7 +62,7 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		if apierrors.IsNotFound(err) {
 			forget(req.NamespacedName)
 		}
-		return ctrl.Result{}, client.IgnoreNotFound(err)
+		return ctrl.Result{}, safeError(err)
 	}
 	if !c.DeletionTimestamp.IsZero() {
 		forget(req.NamespacedName)
@@ -70,7 +71,7 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	old := c.Status.DeepCopy()
 	c.Status = api.SecretContractStatus{SecretName: c.Spec.SecretRef.Name, ObservedGeneration: c.Generation, LastChangedTime: old.LastChangedTime, LastCheckedTime: old.LastCheckedTime}
 	key, allowed := r.secretKey(c)
-	if !allowed {
+	if !allowed || !r.permittedRules(c) {
 		condition(c, api.SecretContractReady, false, "Satisfied", "ReferenceDenied")
 		observe(c, false, 0)
 		return ctrl.Result{}, r.publish(ctx, c, old)
@@ -177,7 +178,7 @@ func (r *SecretContractReconciler) publish(ctx context.Context, c *api.SecretCon
 	}
 	c.Status.LastCheckedTime = &now
 	if err := r.Status().Update(ctx, c); err != nil {
-		return client.IgnoreNotFound(err)
+		return safeError(err)
 	}
 	if r.Recorder != nil && meta.IsStatusConditionTrue(c.Status.Conditions, string(api.SecretContractExpiring)) && !meta.IsStatusConditionTrue(old.Conditions, string(api.SecretContractExpiring)) {
 		r.Recorder.Eventf(c, nil, core.EventTypeWarning, "ExpiryApproaching", "Validate", "A certificate or token is approaching expiration")
@@ -198,7 +199,7 @@ const secretIndex = "spec.secretRef.name"
 func (r *SecretContractReconciler) requests(ctx context.Context, obj client.Object) []ctrl.Request {
 	var list api.SecretContractList
 	if err := r.List(ctx, &list, client.MatchingFields{secretIndex: client.ObjectKeyFromObject(obj).String()}); err != nil {
-		ctrl.LoggerFrom(ctx).Error(err, "Cannot map Secret metadata")
+		ctrl.LoggerFrom(ctx).Error(safeError(err), "Cannot map Secret metadata")
 		return nil
 	}
 	out := make([]ctrl.Request, 0, len(list.Items))

@@ -23,6 +23,9 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - --leader-elect
+            {{- if .Values.disablePatterns }}
+            - --disable-patterns
+            {{- end }}
             {{- range .Values.remoteGrants }}
             - {{ printf "--allow-secret-read=%s" . | quote }}
             {{- end }}

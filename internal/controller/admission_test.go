@@ -34,3 +34,20 @@ func TestAdmission(t *testing.T) {
 	r.AllowMutation = true
 	check(true)
 }
+
+func TestGuards(t *testing.T) {
+	if permits("database", "db") || permits("*", "db") || !permits("a, db", "db") {
+		t.Fatal("invalid mutation grant")
+	}
+	c := &api.SecretContract{}
+	c.Spec.RequiredKeys = []api.SecretKeyRule{{Pattern: "."}}
+	r := SecretContractReconciler{DisablePatterns: true}
+	if r.permittedRules(c) {
+		t.Fatal("pattern override")
+	}
+	r.DisablePatterns = false
+	c.Spec.SecretRef.Namespace = "remote"
+	if r.permittedRules(c) {
+		t.Fatal("remote pattern enabled")
+	}
+}

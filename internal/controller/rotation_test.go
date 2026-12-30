@@ -32,6 +32,7 @@ func TestRotationAge(t *testing.T) {
 
 func TestOptIn(t *testing.T) {
 	d := &apps.Deployment{Name: testApp, Namespace: testNS, UID: "uid"}
+	d.Annotations = map[string]string{consent: "db"}
 	d.Spec.Template.Spec.Containers = []core.Container{{Name: testApp}}
 	cl := fake.NewClientBuilder().WithObjects(d).Build()
 	r := SecretContractReconciler{Client: cl, Reader: cl}

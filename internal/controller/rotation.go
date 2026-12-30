@@ -50,6 +50,9 @@ func (r *SecretContractReconciler) apply(ctx context.Context, s api.SecretContra
 	if !r.AllowMutation {
 		return "MutationDisabled"
 	}
+	if !permits(obj.GetAnnotations()[consent], s.SecretRef.Name) {
+		return "ConsentRequired"
+	}
 	if version == "" {
 		return "ValidationPending"
 	}
