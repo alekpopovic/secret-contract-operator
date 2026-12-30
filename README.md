@@ -39,3 +39,7 @@ On first valid observation the controller records a baseline per workload. Later
 Enable the [ServiceMonitor](config/prometheus/monitor.yaml) in config/default and bind the metrics reader role to Prometheus. Use a trusted serving certificate and CA verification for production. Import the [Grafana dashboard](examples/monitoring/grafana.json) and apply the [PrometheusRule](examples/monitoring/rules.yaml) with your selector labels. Adapt the job matcher to your scrape config.
 
 Per-contract gauges show readiness, missing key count and rotation age sampled at evaluation. Aggregate counters measure failed evaluations and successful restart patches. Reconcile latency includes API calls. Controller-runtime exports queue and error metrics. No values, keys or provider messages appear in labels. Limit access to names and validation outcomes. Debug logs report counts and readiness only.
+
+## Expiration
+
+[Expiry example](examples/expiry.yaml). TLSCertificate checks the validity interval of the first PEM certificate. JWT checks three compact parts, a declared algorithm and integer exp seconds. A warnBefore duration adds ExpiringSoon=True and a Warning Event before expiration while Ready can remain true. Expiration fails validation. These checks do not authenticate tokens, verify signatures, validate a certificate chain or compare private keys.

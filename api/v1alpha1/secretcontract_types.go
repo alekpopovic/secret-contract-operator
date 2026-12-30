@@ -24,6 +24,7 @@ import (
 type SecretContractConditionType string
 
 const (
+	SecretContractExpiring SecretContractConditionType = "ExpiringSoon"
 	// SecretContractReady means the SecretContract is satisfied.
 	SecretContractReady SecretContractConditionType = "Ready"
 	// SecretContractSecretExists means the referenced Secret exists.
@@ -39,10 +40,12 @@ const (
 )
 
 // SecretKeyFormat is an optional semantic format check for a Secret key value.
-// +kubebuilder:validation:Enum=None;JSON;URI;PEM
+// +kubebuilder:validation:Enum=None;JSON;URI;PEM;TLSCertificate;JWT
 type SecretKeyFormat string
 
 const (
+	SecretKeyFormatTLS  SecretKeyFormat = "TLSCertificate"
+	SecretKeyFormatJWT  SecretKeyFormat = "JWT"
 	SecretKeyFormatNone SecretKeyFormat = "None"
 	SecretKeyFormatJSON SecretKeyFormat = "JSON"
 	SecretKeyFormatURI  SecretKeyFormat = "URI"
@@ -123,6 +126,10 @@ type LocalSecretReference struct {
 
 // SecretKeyRule defines validation rules for one Secret key.
 type SecretKeyRule struct {
+	// warnBefore requests an early warning for TLSCertificate or JWT expiration.
+	// +optional
+	WarnBefore *metav1.Duration `json:"warnBefore,omitempty"`
+
 	// name is the Secret key name to validate.
 	// +required
 	// +kubebuilder:validation:MinLength=1

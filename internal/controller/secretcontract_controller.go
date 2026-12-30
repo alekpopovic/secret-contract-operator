@@ -71,10 +71,13 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	if err != nil && !apierrors.IsNotFound(err) {
 		return ctrl.Result{}, errors.New("secret read failed")
 	}
-	ready := checkKeys(c, secret, err == nil)
+	ready, deadline := checkKeys(c, secret, err == nil)
 	interval := 10 * time.Minute
 	if c.Spec.ExternalSecretRef != nil || len(c.Spec.WorkloadRefs) > 0 {
 		interval = time.Minute
+	}
+	if deadline > 0 {
+		interval = min(interval, deadline)
 	}
 	ready = r.external(ctx, c) && ready
 	rotationOK, next := checkRotation(c, secret, time.Now())
@@ -93,13 +96,17 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	return ctrl.Result{RequeueAfter: interval}, r.publish(ctx, c, old)
 }
 
-func checkKeys(c *api.SecretContract, secret *core.Secret, exists bool) bool {
+func checkKeys(c *api.SecretContract, secret *core.Secret, exists bool) (bool, time.Duration) {
 	condition(c, api.SecretContractSecretExists, exists, "Found", "SecretMissing")
 	if !exists {
 		condition(c, api.SecretContractKeysValid, false, "Valid", "SecretMissing")
-		return c.Spec.Policy != nil && !ptr.Deref(c.Spec.Policy.FailIfSecretMissing, true)
+		return c.Spec.Policy != nil && !ptr.Deref(c.Spec.Policy.FailIfSecretMissing, true), 0
 	}
-	c.Status.Violations = contract.Validate(c.Spec, secret.Data)
+	result := contract.Validate(c.Spec, secret.Data, time.Now())
+	c.Status.Violations = result.Violations
+	if result.Expiring {
+		condition(c, api.SecretContractExpiring, true, "ExpiryApproaching", "")
+	}
 	for _, v := range c.Status.Violations {
 		if v.Reason == contract.Missing {
 			c.Status.MissingKeys = append(c.Status.MissingKeys, v.Key)
@@ -107,7 +114,7 @@ func checkKeys(c *api.SecretContract, secret *core.Secret, exists bool) bool {
 	}
 	valid := len(c.Status.Violations) == 0
 	condition(c, api.SecretContractKeysValid, valid, "Valid", "ValidationFailed")
-	return valid
+	return valid, result.Next
 }
 
 func condition(c *api.SecretContract, kind api.SecretContractConditionType, ok bool, success, failure string) {
@@ -133,6 +140,9 @@ func (r *SecretContractReconciler) publish(ctx context.Context, c *api.SecretCon
 	c.Status.LastCheckedTime = &now
 	if err := r.Status().Update(ctx, c); err != nil {
 		return client.IgnoreNotFound(err)
+	}
+	if r.Recorder != nil && meta.IsStatusConditionTrue(c.Status.Conditions, string(api.SecretContractExpiring)) && !meta.IsStatusConditionTrue(old.Conditions, string(api.SecretContractExpiring)) {
+		r.Recorder.Eventf(c, nil, core.EventTypeWarning, "ExpiryApproaching", "Validate", "A certificate or token is approaching expiration")
 	}
 	ready := meta.FindStatusCondition(c.Status.Conditions, string(api.SecretContractReady))
 	if r.Recorder != nil && ready != nil && !meta.IsStatusConditionPresentAndEqual(old.Conditions, ready.Type, ready.Status) {

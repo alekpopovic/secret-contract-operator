@@ -1,0 +1,15 @@
+apiVersion: secrets.platform.io/v1alpha1
+kind: SecretContract
+metadata:
+  name: public-certificate
+spec:
+  secretRef:
+    name: web-tls
+  requiredKeys:
+    - name: tls.crt
+      format: TLSCertificate
+      warnBefore: 168h
+    - name: TOKEN
+      required: false
+      format: JWT
+      warnBefore: 1h

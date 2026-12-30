@@ -7,6 +7,7 @@ import (
 	"encoding/pem"
 	"net/url"
 	"regexp"
+	"time"
 
 	"k8s.io/utils/ptr"
 
@@ -15,17 +16,23 @@ import (
 
 const Missing = "MissingKey"
 
+type Result struct {
+	Violations []api.SecretContractViolation
+	Expiring   bool
+	Next       time.Duration
+}
+
 // Validate returns only rule metadata. Never propagate parser errors or input bytes.
-func Validate(spec api.SecretContractSpec, data map[string][]byte) []api.SecretContractViolation {
+func Validate(spec api.SecretContractSpec, data map[string][]byte, now time.Time) Result {
 	nonEmpty := true
 	if spec.Policy != nil {
 		nonEmpty = ptr.Deref(spec.Policy.FailIfKeyEmpty, true)
 	}
-	var failures []api.SecretContractViolation
+	var result Result
 	for _, rule := range spec.RequiredKeys {
 		value, found := data[rule.Name]
 		add := func(field, reason string) {
-			failures = append(failures, api.SecretContractViolation{Key: rule.Name, Rule: field, Reason: reason, Message: "Key failed " + field + " validation"})
+			result.Violations = append(result.Violations, api.SecretContractViolation{Key: rule.Name, Rule: field, Reason: reason, Message: "Key failed " + field + " validation"})
 		}
 		if !found {
 			if ptr.Deref(rule.Required, true) {
@@ -50,11 +57,15 @@ func Validate(spec api.SecretContractSpec, data map[string][]byte) []api.SecretC
 				add("pattern", "PatternMismatch")
 			}
 		}
-		if !validFormat(rule.Format, value) {
+		if rule.Format == api.SecretKeyFormatTLS || rule.Format == api.SecretKeyFormatJWT {
+			if reason := result.expiry(rule, value, now); reason != "" {
+				add("format", reason)
+			}
+		} else if !validFormat(rule.Format, value) {
 			add("format", "InvalidFormat")
 		}
 	}
-	return failures
+	return result
 }
 
 func validFormat(format api.SecretKeyFormat, b []byte) bool {

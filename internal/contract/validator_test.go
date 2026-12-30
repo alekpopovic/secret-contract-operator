@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/pem"
 	"testing"
+	"time"
 
 	"k8s.io/utils/ptr"
 
@@ -39,7 +40,7 @@ func TestValidate(t *testing.T) {
 		if tc.value != nil {
 			data[tc.rule.Name] = tc.value
 		}
-		failures := Validate(api.SecretContractSpec{RequiredKeys: []api.SecretKeyRule{tc.rule}}, data)
+		failures := Validate(api.SecretContractSpec{RequiredKeys: []api.SecretKeyRule{tc.rule}}, data, time.Now()).Violations
 		if tc.want == "" && len(failures) != 0 || tc.want != "" && (len(failures) != 1 || failures[0].Reason != tc.want) {
 			t.Errorf("unexpected validation result for %q", tc.want)
 		}
