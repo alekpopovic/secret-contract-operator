@@ -82,6 +82,7 @@ func (r *SecretContractReconciler) apply(ctx context.Context, s api.SecretContra
 	if !equality.Semantic.DeepEqual(before, obj) {
 		patch := client.StrategicMergeFrom(before, client.MergeFromWithOptimisticLock{})
 		if err := r.Patch(ctx, obj, patch); err != nil {
+			patchFailures.Inc()
 			return patchReason(err)
 		}
 		if restarting {

@@ -41,6 +41,13 @@ func (r *Result) expiry(rule api.SecretKeyRule, data []byte, now time.Time) stri
 		}
 		end = time.Unix(seconds, 0)
 	}
+	earliest := &r.CertificateExpiry
+	if rule.Format == api.SecretKeyFormatJWT {
+		earliest = &r.TokenExpiry
+	}
+	if earliest.IsZero() || end.Before(*earliest) {
+		*earliest = end
+	}
 	if now.Before(start) {
 		r.schedule(start.Sub(now))
 		return "NotYetValid"

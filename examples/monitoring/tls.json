@@ -1,0 +1,75 @@
+{
+  "title": "TLS and JWT lifetime",
+  "uid": "secret-contract-tls",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "source",
+        "type": "datasource",
+        "query": "prometheus"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Certificate lifetime",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "secretcontract_certificate_expiry_seconds",
+          "legendFormat": "{{contract_namespace}}/{{contract}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Token lifetime",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "secretcontract_jwt_expiry_seconds",
+          "legendFormat": "{{contract_namespace}}/{{contract}}"
+        }
+      ]
+    }
+  ]
+}

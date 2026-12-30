@@ -18,9 +18,10 @@ import (
 const Missing = "MissingKey"
 
 type Result struct {
-	Violations []api.SecretContractViolation
-	Expiring   bool
-	Next       time.Duration
+	CertificateExpiry, TokenExpiry time.Time
+	Violations                     []api.SecretContractViolation
+	Expiring                       bool
+	Next                           time.Duration
 }
 
 // Validate returns only rule metadata. Never propagate parser errors or input bytes.

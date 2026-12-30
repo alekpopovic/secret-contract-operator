@@ -147,10 +147,16 @@ func (r *SecretContractReconciler) evaluate(ctx context.Context, c *api.SecretCo
 func checkKeys(c *api.SecretContract, secret *core.Secret, exists bool) (bool, time.Duration) {
 	condition(c, api.SecretContractSecretExists, exists, "Found", "SecretMissing")
 	if !exists {
+		certificate.DeleteLabelValues(c.Namespace, c.Name)
+		tokenExpiry.DeleteLabelValues(c.Namespace, c.Name)
 		condition(c, api.SecretContractKeysValid, false, "Valid", "SecretMissing")
 		return c.Spec.Policy != nil && !ptr.Deref(c.Spec.Policy.FailIfSecretMissing, true), 0
 	}
+	start := time.Now()
 	result := contract.ValidateSecret(c.Spec, secret.Data, string(secret.Type), time.Now())
+	validationDuration.Observe(time.Since(start).Seconds())
+	reportExpiry(c, result.CertificateExpiry, certificate)
+	reportExpiry(c, result.TokenExpiry, tokenExpiry)
 	c.Status.Violations = result.Violations
 	if result.Expiring {
 		condition(c, api.SecretContractExpiring, true, "ExpiryApproaching", "")

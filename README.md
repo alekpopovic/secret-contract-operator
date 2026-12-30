@@ -136,3 +136,7 @@ TLS checks support hostname, matching privateKey by key name and optional chain 
 Use [namespaced templates and policies](examples/templates.yaml) or a [cluster template](examples/cluster-template.yaml). TemplateRef replaces inline requiredKeys and policyRef replaces inline policy. Supplying both forms or referencing unavailable objects results in RulesUnavailable. Updates are checked within the next scheduled minute. The offline CLI requires inline rules.
 
 A namespace Role cannot grant cluster template access. Explicitly bind a ClusterRole with get on selected clustersecretcontracttemplates via resourceNames, or use the cluster-wide installation. Restrict template editors like contract authors. The Go type for inline policy is now ValidationPolicy. The YAML policy fields are unchanged.
+
+[Expiry dashboard](examples/monitoring/tls.json) · [Rotation dashboard](examples/monitoring/rotation.json) · [Alertmanager routing](examples/monitoring/alertmanager.yaml) · [Runbook and SLOs](examples/monitoring/RUNBOOK.md)
+
+Lifetime gauges report the earliest parsed expiration per contract in whole seconds at evaluation. Last success and managed counts are process-local and reset on leader change. Replace the example receiver before deployment. Monitor the active leader as well as scrape health.

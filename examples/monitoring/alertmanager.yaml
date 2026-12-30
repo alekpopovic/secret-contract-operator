@@ -1,0 +1,11 @@
+# Merge into an existing Alertmanager route with the corresponding receiver.
+route:
+  receiver: platform
+  group_by: [alertname, contract_namespace, contract]
+  group_wait: 30s
+  repeat_interval: 6h
+receivers:
+  - name: platform
+    webhook_configs:
+      - url: http://incident-router.monitoring.svc:8080/alerts
+        send_resolved: true

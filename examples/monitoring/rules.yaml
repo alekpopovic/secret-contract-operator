@@ -27,3 +27,28 @@ spec:
             severity: critical
           annotations:
             summary: No healthy operator metrics endpoint
+        - alert: SecretContractStale
+          expr: time() - secretcontract_last_evaluation_timestamp > 900
+          for: 2m
+          labels: {severity: warning}
+          annotations: {summary: Contract evaluation overdue}
+        - alert: SecretContractPatchFailures
+          expr: increase(secretcontract_patch_failures_total[10m]) > 0
+          labels: {severity: warning}
+          annotations: {summary: Workload patches failed}
+        - alert: SecretContractCertificate30Days
+          expr: secretcontract_certificate_expiry_seconds <= 2592000 and secretcontract_certificate_expiry_seconds > 1209600
+          labels: {severity: warning}
+          annotations: {summary: Certificate expires within 30 days}
+        - alert: SecretContractCertificate14Days
+          expr: secretcontract_certificate_expiry_seconds <= 1209600 and secretcontract_certificate_expiry_seconds > 604800
+          labels: {severity: warning}
+          annotations: {summary: Certificate expires within 14 days}
+        - alert: SecretContractCertificate7Days
+          expr: secretcontract_certificate_expiry_seconds <= 604800 and secretcontract_certificate_expiry_seconds > 86400
+          labels: {severity: critical}
+          annotations: {summary: Certificate expires within 7 days}
+        - alert: SecretContractCertificate1Days
+          expr: secretcontract_certificate_expiry_seconds <= 86400 and secretcontract_certificate_expiry_seconds > 0
+          labels: {severity: critical}
+          annotations: {summary: Certificate expires within 1 days}
