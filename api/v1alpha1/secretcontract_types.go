@@ -134,8 +134,7 @@ type SecretKeyRule struct {
 	// +optional
 	Required *bool `json:"required,omitempty"`
 
-	// nonEmpty controls whether the key value must be non-empty when present.
-	// +kubebuilder:default:=true
+	// nonEmpty controls whether the key value must be non-empty when present. Defaults to policy.failIfKeyEmpty (true).
 	// +optional
 	NonEmpty *bool `json:"nonEmpty,omitempty"`
 
@@ -250,12 +249,12 @@ type SecretContractPolicy struct {
 	// failIfSecretMissing marks the contract invalid when the referenced Secret does not exist.
 	// +kubebuilder:default:=true
 	// +optional
-	FailIfSecretMissing bool `json:"failIfSecretMissing,omitempty"`
+	FailIfSecretMissing *bool `json:"failIfSecretMissing,omitempty"`
 
 	// failIfKeyEmpty marks the contract invalid when a required key has an empty value.
 	// +kubebuilder:default:=true
 	// +optional
-	FailIfKeyEmpty bool `json:"failIfKeyEmpty,omitempty"`
+	FailIfKeyEmpty *bool `json:"failIfKeyEmpty,omitempty"`
 
 	// requireExternalSecretReady marks the contract invalid when externalSecretRef is not ready.
 	// +kubebuilder:default:=false
