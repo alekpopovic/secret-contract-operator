@@ -8,11 +8,31 @@ Keys are required and non-empty by default. A missing optional key skips its che
 
 Run the standalone rule tests with `go test ./internal/contract`.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  Producer[External producer] --> S[Secret]
+  S -->|Metadata watch| Q[Contract queue]
+  C[SecretContract] -->|Spec change| Q
+  Q --> R[Reconciler]
+  R -->|Read| S
+  R -->|Read readiness| E[ExternalSecret]
+  R -->|Check references| W[Workloads]
+  R -. Explicitly enabled patch .-> W
+  R -->|Update status| C
+  R --> O[Events and metrics]
+```
+
+The API is v1alpha1. Use a dedicated namespace while evaluating changes. See [security boundaries](SECURITY.md) and [contribution and release instructions](CONTRIBUTING.md).
+
 ## Run locally
+
+Development uses Go 1.27.5. The module, Make targets, CI, Docker and development container use the same toolchain.
 
 With a development cluster as the current context, run `make install` and `make run`. In another terminal use `kubectl apply -f examples/basic.yaml`, then `kubectl describe scn webapp-database`. Inspect Ready, SecretExists, KeysValid, missingKeys and violations. Missing Secrets fail unless policy.failIfSecretMissing is false.
 
-A metadata-only Secret watch uses a namespace-local reverse index. The controller fetches referenced objects directly, rechecks every ten minutes and emits Events on Ready transitions. lastCheckedTime records the last changed result. No Secret payload is stored in the informer cache. RBAC for listing Secrets still grants sensitive access. Run `make test` to install envtest binaries and exercise the API.
+A metadata-only Secret watch uses an index keyed by Secret namespace and name. The controller fetches referenced objects directly, rechecks every ten minutes and emits Events on Ready transitions. lastCheckedTime records the last changed result. No Secret payload is stored in the informer cache. RBAC for listing Secrets still grants sensitive access. Run `make test` to install envtest binaries and exercise the API.
 
 ## External Secrets Operator
 
@@ -53,8 +73,6 @@ kubectl get secret webapp-database -o json | bin/contract-check examples/basic.y
 
 The CLI reads one Secret from standard input (up to 4 MiB), checks its name and any explicit namespace, and runs key and expiry rules offline. Exit codes are 0 for success, 1 for violations and 2 for input errors. It does not run Kubernetes schema validation, workload, rotation or ESO checks. Avoid shell tracing and intermediate files.
 
-Development requires Go 1.27.5 (see go.mod). Docker and the development container use the same toolchain.
-
 ## Scope and limits
 
 Use `--watch-namespace=default --workers=2` to watch one namespace. The binary defaults to all namespaces and two workers (range 1–32). Restrict RBAC separately. Leader election uses Leases. Controller-runtime rate limits API errors and retries with backoff. Dependency readiness is rechecked on a timer. Admission limits contracts to 128 rules, 32 workloads and 1024 characters per pattern. CEL rejects contradictory lengths, invalid duration policies and incomplete mutation settings.
@@ -88,6 +106,8 @@ Install the operator and CRD before applications. Preconfigure ESO and a SecretS
 * Flux users can adapt the [Kustomizations](examples/gitops/flux.yaml) to their repository layout. The applications reconciliation depends on the contracts reconciliation. Use a Flux version supporting healthCheckExprs.
 
 Keep workload requirements out of a pre-deployment contract to avoid circular dependencies. GitOps health checks affect synchronization. They do not suspend already running workloads.
+
+## End-to-end tests
 
 Run `make test-e2e` with Docker, Kind and kubectl. The suite creates a disposable cluster with an isolated kubeconfig, checks [Secret creation, deletion and recreation](examples/watch.yaml), then verifies authenticated metrics. Use a unique KIND_CLUSTER name. The test uses a self-signed metrics endpoint in the disposable cluster.
 
