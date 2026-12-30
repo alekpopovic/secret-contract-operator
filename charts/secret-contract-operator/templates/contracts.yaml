@@ -1,0 +1,12 @@
+{{- range .Values.contracts }}
+---
+apiVersion: secrets.platform.io/v1alpha1
+kind: SecretContract
+metadata:
+  name: {{ required "contract name required" .name | quote }}
+spec:
+  secretRef:
+    name: {{ required "secret name required" .secret | quote }}
+  requiredKeys:
+    {{- required "unknown or empty rule template" (index $.Values.ruleTemplates .template) | toYaml | nindent 4 }}
+{{- end }}

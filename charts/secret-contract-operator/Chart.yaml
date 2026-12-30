@@ -1,0 +1,6 @@
+apiVersion: v2
+name: secret-contract-operator
+description: Validate application requirements for Kubernetes Secrets
+type: application
+version: 0.1.0-dev
+appVersion: dev

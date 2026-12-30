@@ -64,3 +64,18 @@ Use `--watch-namespace=default --workers=2` to watch one namespace. The binary d
 ## Optional admission
 
 Supply `--webhook-cert-path` with a directory containing tls.crt and tls.key to serve /validate on port 9443. The validating webhook checks SecretContract patterns, annotation names and whether workload changes are enabled. It never receives Secret resources. [Helm settings](examples/admission.yaml) require a pre-created serving certificate and trusted public CA. FailurePolicy is Fail for contract creation and updates, so certificate or service failures block those operations.
+
+## Install with Helm
+
+Build and push an image to a registry you control, or load the image into Kind. From the repository root run
+
+```sh
+export IMG=registry.example.org/team/secret-contract-operator:dev
+make docker-build docker-push IMG="$IMG"
+helm upgrade --install contracts charts/secret-contract-operator \
+  -n apps --create-namespace --set image.repository="${IMG%:*}" --set image.tag="${IMG##*:}"
+```
+
+The chart installs the CRD, two replicas with leader election and namespace-scoped roles. On upgrades apply config/crd/bases separately first. The development tag is a placeholder until an image is published. Set namespaced=false for cluster-wide validation. allowWorkloadMutation grants patch access only in the release namespace. remoteGrants accepts a list of exact read grants. See [reusable rule sets](examples/helm-values.yaml).
+
+To enable admission, provision a TLS Secret with SAN contracts-webhook.apps.svc and add `-f examples/admission.yaml --set-string admission.caBundle="$(base64 -w0 ca.crt)"`. Enable metrics.enabled and metrics.serviceMonitor with metrics.tlsSecret and metrics.caConfigMap for verified HTTPS scraping. Grant the scraper GET on /metrics. The certificate SAN must match contracts-metrics.apps.svc. Adjust both names for your release and namespace.

@@ -48,6 +48,9 @@ manifests: controller-gen ## Generate WebhookConfiguration, ClusterRole and Cust
 	"$(CONTROLLER_GEN)" rbac:roleName=manager-role paths="./internal/controller"
 	"$(CONTROLLER_GEN)" rbac:roleName=secret-contract-mutator paths="./internal/mutation" output:rbac:artifacts:config=config/optional
 	"$(CONTROLLER_GEN)" crd webhook paths="./..." output:crd:artifacts:config=config/crd/bases
+	cp config/crd/bases/*.yaml charts/secret-contract-operator/crds/
+	cp config/rbac/{role,metrics_auth_role,leader_election_role}.yaml charts/secret-contract-operator/files/
+	cp config/optional/role.yaml charts/secret-contract-operator/files/mutation.yaml
 
 .PHONY: generate
 generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.

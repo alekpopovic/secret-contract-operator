@@ -1,0 +1,9 @@
+ruleTemplates:
+  database:
+    - name: DATABASE_URL
+      format: URI
+    - name: DB_PASSWORD
+      minLength: 16
+contracts:
+  - {name: api-storage, secret: api-storage, template: database}
+  - {name: jobs-storage, secret: jobs-storage, template: database}

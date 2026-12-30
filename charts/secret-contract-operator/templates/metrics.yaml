@@ -1,0 +1,38 @@
+{{- if .Values.metrics.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-metrics
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/name: secret-contract-operator
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - {name: https, port: 8443, targetPort: https}
+{{- if .Values.metrics.serviceMonitor }}
+{{- if not .Values.metrics.tlsSecret }}{{ fail "metrics.tlsSecret required" }}{{ end }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  jobLabel: app.kubernetes.io/name
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/name: secret-contract-operator
+  endpoints:
+    - port: https
+      scheme: https
+      bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+      tlsConfig:
+        serverName: {{ .Release.Name }}-metrics.{{ .Release.Namespace }}.svc
+        ca:
+          configMap:
+            name: {{ required "metrics.caConfigMap required" .Values.metrics.caConfigMap }}
+            key: ca.crt
+{{- end }}
+{{- end }}

@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: secret-contract-operator
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: manager
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --leader-elect
+            {{- range .Values.remoteGrants }}
+            - {{ printf "--allow-secret-read=%s" . | quote }}
+            {{- end }}
+            {{- if .Values.admission.enabled }}
+            - --webhook-cert-path=/webhook
+            {{- end }}
+            - --workers={{ .Values.workers }}
+            {{- if .Values.namespaced }}
+            - --watch-namespace={{ .Release.Namespace }}
+            {{- end }}
+            {{- if .Values.allowWorkloadMutation }}
+            - --allow-workload-mutation
+            {{- end }}
+            {{- if .Values.metrics.enabled }}
+            - --metrics-bind-address=:8443
+            {{- if .Values.metrics.tlsSecret }}
+            - --metrics-cert-path=/tls
+            {{- end }}
+          ports:
+            - {name: https, containerPort: 8443}
+            {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8081}
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8081}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- $tls := and .Values.metrics.enabled .Values.metrics.tlsSecret }}
+          {{- if or $tls .Values.admission.enabled }}
+          volumeMounts:
+            {{- if $tls }}
+            - {name: tls, mountPath: /tls, readOnly: true}
+            {{- end }}
+            {{- if .Values.admission.enabled }}
+            - {name: webhook, mountPath: /webhook, readOnly: true}
+            {{- end }}
+      volumes:
+        {{- if $tls }}
+        - name: tls
+          secret:
+            secretName: {{ .Values.metrics.tlsSecret | quote }}
+        {{- end }}
+        {{- if .Values.admission.enabled }}
+        - name: webhook
+          secret:
+            secretName: {{ required "admission.tlsSecret required" .Values.admission.tlsSecret | quote }}
+        {{- end }}
+      {{- end }}
