@@ -53,4 +53,4 @@ kubectl get secret webapp-database -o json | bin/contract-check examples/basic.y
 
 The CLI reads one Secret from standard input (up to 4 MiB), checks its name and any explicit namespace, and runs key and expiry rules offline. Exit codes are 0 for success, 1 for violations and 2 for input errors. It does not run Kubernetes schema validation, workload, rotation or ESO checks. Avoid shell tracing and intermediate files.
 
-Development requires Go 1.26.12 (see go.mod). Docker and the development container use the same toolchain.
+Development requires Go 1.27.5 (see go.mod). Docker and the development container use the same toolchain.

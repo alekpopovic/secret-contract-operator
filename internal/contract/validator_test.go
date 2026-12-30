@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"k8s.io/utils/ptr"
-
 	api "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
 )
 
@@ -20,11 +18,11 @@ func TestValidate(t *testing.T) {
 		want  string
 	}{
 		{api.SecretKeyRule{}, nil, Missing},
-		{api.SecretKeyRule{Required: ptr.To(false)}, nil, ""},
+		{api.SecretKeyRule{Required: new(false)}, nil, ""},
 		{api.SecretKeyRule{}, []byte{}, "EmptyValue"},
-		{api.SecretKeyRule{NonEmpty: ptr.To(false)}, []byte{}, ""},
-		{api.SecretKeyRule{MinLength: ptr.To(int32(9))}, b, "TooShort"},
-		{api.SecretKeyRule{MaxLength: ptr.To(int32(7))}, b, "TooLong"},
+		{api.SecretKeyRule{NonEmpty: new(false)}, []byte{}, ""},
+		{api.SecretKeyRule{MinLength: new(int32(9))}, b, "TooShort"},
+		{api.SecretKeyRule{MaxLength: new(int32(7))}, b, "TooLong"},
 		{api.SecretKeyRule{Pattern: "^$"}, b, "PatternMismatch"},
 		{api.SecretKeyRule{Pattern: "["}, b, "InvalidPattern"},
 		{api.SecretKeyRule{Format: api.SecretKeyFormatJSON}, []byte{'{'}, "InvalidFormat"},

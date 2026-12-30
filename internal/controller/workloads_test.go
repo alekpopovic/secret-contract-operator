@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	core "k8s.io/api/core/v1"
-	"k8s.io/utils/ptr"
 
 	api "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
 )
@@ -30,7 +29,7 @@ func TestReferences(t *testing.T) {
 	check("KeyReferenceMissing")
 	key.Key = "USER"
 	check(configured)
-	key.Optional = ptr.To(true)
+	key.Optional = new(true)
 	check("OptionalReference")
 	spec.Injection.Mode = api.SecretInjectionModeVolume
 	pod.Volumes = []core.Volume{{Name: "vol", VolumeSource: core.VolumeSource{Secret: &core.SecretVolumeSource{SecretName: "db"}}}}

@@ -23,6 +23,14 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Verify toolchain alignment
+        run: |
+          version=$(cat .go-version)
+          test "$(go env GOVERSION)" = "go$version"
+          grep -Fx "go $version" go.mod
+          grep -Fx "FROM golang:$version AS builder" Dockerfile
+          grep -F '"image": "golang:'"$version"'"' .devcontainer/devcontainer.json
+
       - name: Running Tests
         run: |
           go mod tidy

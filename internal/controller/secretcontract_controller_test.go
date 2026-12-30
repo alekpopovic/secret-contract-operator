@@ -28,7 +28,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/tools/events"
-	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -40,7 +39,7 @@ var _ = Describe("validation", func() {
 		obj := metav1.ObjectMeta{Name: "validation", Namespace: "default"}
 		c := &api.SecretContract{ObjectMeta: obj, Spec: api.SecretContractSpec{
 			SecretRef:    api.LocalSecretReference{Name: obj.Name},
-			RequiredKeys: []api.SecretKeyRule{{Name: "KEY", MinLength: ptr.To(int32(24)), Pattern: "^[a-f0-9]+$"}},
+			RequiredKeys: []api.SecretKeyRule{{Name: "KEY", MinLength: new(int32(24)), Pattern: "^[a-f0-9]+$"}},
 		}}
 		Expect(k8sClient.Create(ctx, c)).To(Succeed())
 		recorder := events.NewFakeRecorder(20)

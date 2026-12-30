@@ -1,6 +1,6 @@
 module github.com/alekpopovic/secret-contract-operator
 
-go 1.26.12
+go 1.27.5
 
 require (
 	github.com/onsi/ginkgo/v2 v2.27.2
