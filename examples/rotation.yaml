@@ -1,0 +1,18 @@
+apiVersion: secrets.platform.io/v1alpha1
+kind: SecretContract
+metadata:
+  name: database-restart
+spec:
+  secretRef:
+    name: webapp-database
+  workloadRefs:
+    - kind: Deployment
+      name: webapp
+  injection:
+    enabled: true
+    mode: EnvFrom
+    managed: true
+    containerName: app
+  rotation:
+    maxAge: 720h
+    restartOnChange: true

@@ -40,8 +40,9 @@ import (
 
 type SecretContractReconciler struct {
 	client.Client
-	Reader   client.Reader
-	Recorder events.EventRecorder
+	AllowMutation bool
+	Reader        client.Reader
+	Recorder      events.EventRecorder
 }
 
 // +kubebuilder:rbac:groups=secrets.platform.io,resources=secretcontracts,verbs=get;list;watch
@@ -70,7 +71,16 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		interval = time.Minute
 	}
 	ready = r.external(ctx, c) && ready
-	ready = r.workloads(ctx, c) && ready
+	rotationOK, next := checkRotation(c, secret, time.Now())
+	if next > 0 && next < interval {
+		interval = next
+	}
+	ready = rotationOK && ready
+	version := ""
+	if ready && err == nil {
+		version = secret.ResourceVersion
+	}
+	ready = r.workloads(ctx, c, old, version) && ready
 	condition(c, api.SecretContractReady, ready, "Satisfied", "Unsatisfied")
 	return ctrl.Result{RequeueAfter: interval}, r.publish(ctx, c, old)
 }

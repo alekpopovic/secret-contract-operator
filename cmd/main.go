@@ -57,7 +57,8 @@ func main() {
 	var metricsAddr string
 	var metricsCertPath, metricsCertName, metricsCertKey string
 	var webhookCertPath, webhookCertName, webhookCertKey string
-	var enableLeaderElection bool
+	var enableLeaderElection, allowMutation bool
+	flag.BoolVar(&allowMutation, "allow-workload-mutation", false, "Permit opt-in workload patches")
 	var probeAddr string
 	var secureMetrics bool
 	var enableHTTP2 bool
@@ -179,9 +180,10 @@ func main() {
 	}
 
 	if err := (&controller.SecretContractReconciler{
-		Client:   mgr.GetClient(),
-		Reader:   mgr.GetAPIReader(),
-		Recorder: mgr.GetEventRecorder("secret-contract-operator"),
+		Client:        mgr.GetClient(),
+		AllowMutation: allowMutation,
+		Reader:        mgr.GetAPIReader(),
+		Recorder:      mgr.GetEventRecorder("secret-contract-operator"),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "secretcontract")
 		os.Exit(1)

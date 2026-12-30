@@ -355,6 +355,12 @@ type ExternalSecretContractStatus struct {
 
 // WorkloadContractStatus describes workload reference validation without exposing Secret values.
 type WorkloadContractStatus struct {
+	// Last valid Secret resourceVersion processed for opt-in restarts.
+	// +optional
+	SecretVersion string `json:"secretVersion,omitempty"`
+	// +optional
+	WorkloadUID string `json:"workloadUID,omitempty"`
+
 	// apiVersion is the workload API version.
 	// +required
 	APIRefVersion string `json:"apiVersion"`

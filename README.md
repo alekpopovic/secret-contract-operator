@@ -21,3 +21,15 @@ A metadata-only Secret watch uses a namespace-local reverse index. The controlle
 ## Workloads
 
 [Validate several workloads](examples/workloads.yaml). Each apps/v1 Deployment, StatefulSet or DaemonSet is read at most a minute after a change under normal conditions. WorkloadsConfigured reports the result. Set policy.requireWorkloadReference to gate Ready. Every regular container must reference the Secret unless injection.enabled selects a containerName. With injection enabled choose EnvFrom, EnvVars or Volume. Otherwise any combination works. Only non-optional references count. Explicit key selections must cover all required keys. Volume checks require a mount and support Secret and projected sources. These are static reference checks only. They do not resolve subPath, environment overrides or actual application use.
+
+## Rotation and opt-in changes
+
+[Managed example](examples/rotation.yaml). Set rotation.maxAge to enforce an RFC3339 timestamp in the Secret annotation secret-contract.io/rotated-at (override with rotatedAtAnnotation). The producer must maintain it. Missing, future or invalid timestamps fail validation. The operator never rotates credentials.
+
+Workload writes require all of the following.
+
+* Start with `--allow-workload-mutation`. Apply `config/optional/role.yaml` and bind secret-contract-mutator via a RoleBinding only in trusted namespaces.
+* Enable injection.enabled and injection.managed for additive EnvFrom or EnvVars (required keys by name), or rotation.restartOnChange to request a rollout. Missing or invalid Secrets and failed required checks prevent writes. Mutation failures block Ready. Existing conflicting explicit variables are never overwritten. EnvFrom can change precedence and exposes all keys.
+* Restrict contract writers as tightly as workload admins. They can cause code to receive Secrets. Avoid competing controllers managing the same fields.
+
+On first valid observation the controller records a baseline per workload. Later resourceVersion changes, including metadata edits, update the pod template annotation secret-contract.io/secret-resource-version (configurable via restartAnnotation). Rollout behavior depends on the workload strategy. OnDelete requires manual replacement. Injection itself may cause a rollout. Removing a contract does not undo changes.

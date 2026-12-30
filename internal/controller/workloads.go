@@ -16,8 +16,8 @@ import (
 
 const configured = "Configured"
 
-func (r *SecretContractReconciler) workloads(ctx context.Context, c *api.SecretContract) bool {
-	required := c.Spec.Policy != nil && c.Spec.Policy.RequireWorkloadReference
+func (r *SecretContractReconciler) workloads(ctx context.Context, c *api.SecretContract, old *api.SecretContractStatus, version string) bool {
+	required := (c.Spec.Policy != nil && c.Spec.Policy.RequireWorkloadReference) || wantsPatch(c.Spec)
 	if len(c.Spec.WorkloadRefs) == 0 && !required {
 		return true
 	}
@@ -26,12 +26,19 @@ func (r *SecretContractReconciler) workloads(ctx context.Context, c *api.SecretC
 		if ref.APIRefVersion == "" {
 			ref.APIRefVersion = "apps/v1"
 		}
-		reason := r.workload(ctx, c, ref)
-		ok := reason == configured
-		c.Status.WorkloadStatuses = append(c.Status.WorkloadStatuses, api.WorkloadContractStatus{
-			Name: ref.Name, Kind: ref.Kind, APIRefVersion: ref.APIRefVersion, Configured: ok, Reason: reason,
-		})
-		all = all && ok
+		status := api.WorkloadContractStatus{Name: ref.Name, Kind: ref.Kind, APIRefVersion: ref.APIRefVersion}
+		if restarts(c.Spec) && old.SecretName == c.Spec.SecretRef.Name {
+			for _, prev := range old.WorkloadStatuses {
+				if prev.Name == ref.Name && prev.Kind == ref.Kind && prev.APIRefVersion == ref.APIRefVersion {
+					status.SecretVersion = prev.SecretVersion
+					status.WorkloadUID = prev.WorkloadUID
+				}
+			}
+		}
+		status.Reason = r.workload(ctx, c, &status, version)
+		status.Configured = status.Reason == configured
+		c.Status.WorkloadStatuses = append(c.Status.WorkloadStatuses, status)
+		all = all && status.Configured
 	}
 	condition(c, api.SecretContractWorkloadsConfigured, all, configured, "WorkloadCheckFailed")
 	return all || !required
@@ -52,7 +59,7 @@ func workloadObject(kind api.WorkloadKind) (client.Object, *core.PodTemplateSpec
 	return nil, nil
 }
 
-func (r *SecretContractReconciler) workload(ctx context.Context, c *api.SecretContract, ref api.WorkloadReference) string {
+func (r *SecretContractReconciler) workload(ctx context.Context, c *api.SecretContract, ref *api.WorkloadContractStatus, version string) string {
 	obj, pod := workloadObject(ref.Kind)
 	if obj == nil || ref.APIRefVersion != "apps/v1" {
 		return unsupported
@@ -66,7 +73,10 @@ func (r *SecretContractReconciler) workload(ctx context.Context, c *api.SecretCo
 	if obj.GetDeletionTimestamp() != nil {
 		return "Terminating"
 	}
-	return checkPod(&pod.Spec, c.Spec)
+	if !wantsPatch(c.Spec) {
+		return checkPod(&pod.Spec, c.Spec)
+	}
+	return r.apply(ctx, c.Spec, ref, obj, pod, version)
 }
 
 func checkPod(pod *core.PodSpec, spec api.SecretContractSpec) string {
