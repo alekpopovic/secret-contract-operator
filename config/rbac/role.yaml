@@ -20,6 +20,12 @@ rules:
   - create
   - patch
 - apiGroups:
+  - external-secrets.io
+  resources:
+  - externalsecrets
+  verbs:
+  - get
+- apiGroups:
   - secrets.platform.io
   resources:
   - secretcontracts

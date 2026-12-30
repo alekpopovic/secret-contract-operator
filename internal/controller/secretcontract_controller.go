@@ -65,8 +65,13 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		return ctrl.Result{}, errors.New("secret read failed")
 	}
 	ready := checkKeys(c, secret, err == nil)
+	interval := 10 * time.Minute
+	if c.Spec.ExternalSecretRef != nil {
+		interval = time.Minute
+	}
+	ready = r.external(ctx, c) && ready
 	condition(c, api.SecretContractReady, ready, "Satisfied", "Unsatisfied")
-	return ctrl.Result{RequeueAfter: 10 * time.Minute}, r.publish(ctx, c, old)
+	return ctrl.Result{RequeueAfter: interval}, r.publish(ctx, c, old)
 }
 
 func checkKeys(c *api.SecretContract, secret *core.Secret, exists bool) bool {

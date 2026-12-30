@@ -1,0 +1,11 @@
+apiVersion: secrets.platform.io/v1alpha1
+kind: SecretContract
+metadata:
+  name: database-sync
+spec:
+  secretRef:
+    name: webapp-database
+  externalSecretRef:
+    name: database-sync
+  policy:
+    requireExternalSecretReady: true
