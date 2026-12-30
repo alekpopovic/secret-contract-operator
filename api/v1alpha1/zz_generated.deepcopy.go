@@ -264,6 +264,10 @@ func (in *SecretContractStatus) DeepCopyInto(out *SecretContractStatus) {
 		in, out := &in.LastCheckedTime, &out.LastCheckedTime
 		*out = (*in).DeepCopy()
 	}
+	if in.LastChangedTime != nil {
+		in, out := &in.LastChangedTime, &out.LastChangedTime
+		*out = (*in).DeepCopy()
+	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
 		*out = make([]v1.Condition, len(*in))

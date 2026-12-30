@@ -63,12 +63,23 @@ func TestOptIn(t *testing.T) {
 		t.Fatal("invalid baseline")
 	}
 	run("2", true)
-	if d.Spec.Template.Annotations[restartKey] != "2" {
+	if d.Spec.Template.Annotations[restartFor(c.Spec.SecretRef.Name)] != "2" {
 		t.Fatal("restart missing")
 	}
 	rv := d.ResourceVersion
 	run("2", true)
 	if d.ResourceVersion != rv {
 		t.Fatal("repeated patch")
+	}
+}
+
+func TestIndependentAnnotations(t *testing.T) {
+	if restartFor("db") == restartFor("cache") {
+		t.Fatal("rollout key collision")
+	}
+	for _, name := range []string{"db", "cache"} {
+		if len(restartFor(name)) > 85 {
+			t.Fatal("annotation length")
+		}
 	}
 }

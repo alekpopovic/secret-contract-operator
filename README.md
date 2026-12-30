@@ -32,11 +32,11 @@ Development uses Go 1.27.5. The module, Make targets, CI, Docker and development
 
 With a development cluster as the current context, run `make install` and `make run`. In another terminal use `kubectl apply -f examples/basic.yaml`, then `kubectl describe scn webapp-database`. Inspect Ready, SecretExists, KeysValid, missingKeys and violations. Missing Secrets fail unless policy.failIfSecretMissing is false.
 
-A metadata-only Secret watch uses an index keyed by Secret namespace and name. The controller fetches referenced objects directly, rechecks every ten minutes and emits Events on Ready transitions. lastCheckedTime records the last changed result. No Secret payload is stored in the informer cache. RBAC for listing Secrets still grants sensitive access. Run `make test` to install envtest binaries and exercise the API.
+A metadata-only Secret watch uses an index keyed by Secret namespace and name. The controller fetches referenced objects directly, rechecks every ten minutes and emits Events on Ready transitions. lastCheckedTime records checks at most once per minute for unchanged results. lastChangedTime records result changes. No Secret payload is stored in the informer cache. RBAC for listing Secrets still grants sensitive access. Run `make test` to install envtest binaries and exercise the API.
 
 ## External Secrets Operator
 
-[Require ESO readiness](examples/external.yaml) when a Secret is populated by an ExternalSecret. Only external-secrets.io/v1 (default) and v1beta1 ExternalSecret objects in the same namespace are read. Ready=True is checked every minute when configured. Missing ESO, missing resources or read failures block Ready only with requireExternalSecretReady. Provider messages are discarded. The controller neither syncs data nor verifies that ESO targets this particular Secret.
+[Require ESO readiness](examples/external.yaml) when a Secret is populated by an ExternalSecret. Only external-secrets.io/v1 (default) and v1beta1 ExternalSecret objects in the same namespace are read. Ready=True is checked every minute when configured. Missing ESO, missing resources or read failures block Ready only with requireExternalSecretReady. Provider messages are discarded. The target name must match secretRef.name. An omitted target defaults to the ExternalSecret name.
 
 ## Workloads
 
@@ -52,7 +52,7 @@ Workload writes require all of the following.
 * Enable injection.enabled and injection.managed for additive EnvFrom or EnvVars (required keys by name), or rotation.restartOnChange to request a rollout. Missing or invalid Secrets and failed required checks prevent writes. Mutation failures block Ready. Existing conflicting explicit variables are never overwritten. EnvFrom can change precedence and exposes all keys.
 * Restrict contract writers as tightly as workload admins. They can cause code to receive Secrets. Avoid competing controllers managing the same fields.
 
-On first valid observation the controller records a baseline per workload. Later resourceVersion changes, including metadata edits, update the pod template annotation secret-contract.io/secret-resource-version (configurable via restartAnnotation). Rollout behavior depends on the workload strategy. OnDelete requires manual replacement. Injection itself may cause a rollout. Removing a contract does not undo changes.
+On first valid observation the controller records a baseline per workload. Later resourceVersion changes, including metadata edits, update the pod template annotation secret-contract.io/secret-resource-version suffixed by a digest of the public Secret name (custom restartAnnotation keys must be unique). Rollout behavior depends on the workload strategy. OnDelete requires manual replacement. Injection itself may cause a rollout. Removing a contract does not undo changes.
 
 ## Monitoring
 

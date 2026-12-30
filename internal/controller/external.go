@@ -26,14 +26,14 @@ func (r *SecretContractReconciler) external(ctx context.Context, c *api.SecretCo
 		}
 		return !required
 	}
-	reason := r.externalReason(ctx, client.ObjectKey{Namespace: c.Namespace, Name: ref.Name}, ref)
+	reason := r.externalReason(ctx, client.ObjectKey{Namespace: c.Namespace, Name: ref.Name}, ref, c.Spec.SecretRef.Name)
 	ready := reason == externalReady
 	c.Status.ExternalSecretStatus = &api.ExternalSecretContractStatus{Name: ref.Name, Ready: ready, Reason: reason}
 	condition(c, api.SecretContractExternalSecretReady, ready, reason, reason)
 	return !required || ready
 }
 
-func (r *SecretContractReconciler) externalReason(ctx context.Context, key client.ObjectKey, ref *api.ExternalSecretReference) string {
+func (r *SecretContractReconciler) externalReason(ctx context.Context, key client.ObjectKey, ref *api.ExternalSecretReference, expected string) string {
 	obj := &unstructured.Unstructured{}
 	version := ref.APIRefVersion
 	if version == "" {
@@ -47,12 +47,19 @@ func (r *SecretContractReconciler) externalReason(ctx context.Context, key clien
 	if err := r.Reader.Get(ctx, key, obj); err != nil {
 		switch {
 		case apierrors.IsNotFound(err):
-			return "NotFound"
+			return missingResource
 		case meta.IsNoMatchError(err):
 			return "Unavailable"
 		default:
 			return "ReadFailed"
 		}
+	}
+	target, _, err := unstructured.NestedString(obj.Object, "spec", "target", "name")
+	if target == "" {
+		target = obj.GetName()
+	}
+	if err != nil || target != expected {
+		return "TargetMismatch"
 	}
 	conditions, _, _ := unstructured.NestedSlice(obj.Object, "status", "conditions")
 	for _, raw := range conditions {

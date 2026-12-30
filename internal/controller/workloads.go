@@ -14,6 +14,7 @@ import (
 
 // +kubebuilder:rbac:groups=apps,resources=deployments;statefulsets;daemonsets,verbs=get
 
+const missingResource = "NotFound"
 const configured = "Configured"
 
 func (r *SecretContractReconciler) workloads(ctx context.Context, c *api.SecretContract, old *api.SecretContractStatus, version string) bool {
@@ -66,7 +67,7 @@ func (r *SecretContractReconciler) workload(ctx context.Context, c *api.SecretCo
 	}
 	if err := r.Reader.Get(ctx, client.ObjectKey{Namespace: c.Namespace, Name: ref.Name}, obj); err != nil {
 		if apierrors.IsNotFound(err) {
-			return "NotFound"
+			return missingResource
 		}
 		return "ReadFailed"
 	}

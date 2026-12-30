@@ -68,7 +68,7 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		return ctrl.Result{}, nil
 	}
 	old := c.Status.DeepCopy()
-	c.Status = api.SecretContractStatus{SecretName: c.Spec.SecretRef.Name, ObservedGeneration: c.Generation, LastCheckedTime: old.LastCheckedTime}
+	c.Status = api.SecretContractStatus{SecretName: c.Spec.SecretRef.Name, ObservedGeneration: c.Generation, LastChangedTime: old.LastChangedTime, LastCheckedTime: old.LastCheckedTime}
 	key, allowed := r.secretKey(c)
 	if !allowed {
 		condition(c, api.SecretContractReady, false, "Satisfied", "ReferenceDenied")
@@ -78,6 +78,9 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	secret := &core.Secret{}
 	err := r.Reader.Get(ctx, key, secret)
 	if err != nil && !apierrors.IsNotFound(err) {
+		if old.SecretName == key.Name && restarts(c.Spec) {
+			c.Status.WorkloadStatuses = old.WorkloadStatuses
+		}
 		condition(c, api.SecretContractReady, false, "Satisfied", "ReadFailed")
 		observe(c, false, 0)
 		return ctrl.Result{}, errors.Join(errors.New("secret read failed"), r.publish(ctx, c, old))
@@ -118,7 +121,13 @@ func (r *SecretContractReconciler) evaluate(ctx context.Context, c *api.SecretCo
 	condition(c, api.SecretContractReady, ready, "Satisfied", "Unsatisfied")
 	observe(c, ready, next)
 	ctrl.LoggerFrom(ctx).V(1).Info("Evaluated contract", "ready", ready, "violations", len(c.Status.Violations))
-	return ctrl.Result{RequeueAfter: interval}, r.publish(ctx, c, old)
+	err := r.publish(ctx, c, old)
+	for _, w := range c.Status.WorkloadStatuses {
+		if w.Reason == "PatchConflict" || w.Reason == "PatchRetry" {
+			return ctrl.Result{}, errors.Join(err, errors.New("retry workload update"))
+		}
+	}
+	return ctrl.Result{RequeueAfter: interval}, err
 }
 
 func checkKeys(c *api.SecretContract, secret *core.Secret, exists bool) (bool, time.Duration) {
@@ -158,10 +167,14 @@ func (r *SecretContractReconciler) publish(ctx context.Context, c *api.SecretCon
 			next.LastTransitionTime = prev.LastTransitionTime
 		}
 	}
-	if equality.Semantic.DeepEqual(*old, c.Status) {
-		return nil
-	}
 	now := metav1.Now()
+	if equality.Semantic.DeepEqual(*old, c.Status) {
+		if old.LastCheckedTime != nil && now.Sub(old.LastCheckedTime.Time) < time.Minute {
+			return nil
+		}
+	} else {
+		c.Status.LastChangedTime = &now
+	}
 	c.Status.LastCheckedTime = &now
 	if err := r.Status().Update(ctx, c); err != nil {
 		return client.IgnoreNotFound(err)

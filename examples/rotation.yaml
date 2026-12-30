@@ -16,3 +16,4 @@ spec:
   rotation:
     maxAge: 720h
     restartOnChange: true
+# Omit restartAnnotation for an independent key per Secret.

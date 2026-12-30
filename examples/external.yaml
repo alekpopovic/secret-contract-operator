@@ -16,3 +16,4 @@ spec:
     name: database-sync
   policy:
     requireExternalSecretReady: true
+# The ExternalSecret target must be webapp-database.

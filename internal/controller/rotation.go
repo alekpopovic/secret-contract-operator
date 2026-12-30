@@ -2,7 +2,11 @@ package controller
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"time"
+
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
 	core "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
@@ -60,8 +64,8 @@ func (r *SecretContractReconciler) apply(ctx context.Context, s api.SecretContra
 	restarting := false
 	if restarts(s) && status.WorkloadUID == uid && status.SecretVersion != "" && status.SecretVersion != version {
 		key := s.Rotation.RestartAnnotation
-		if key == "" {
-			key = restartKey
+		if key == "" || key == restartKey {
+			key = restartFor(s.SecretRef.Name)
 		}
 		if len(validation.IsQualifiedName(key)) != 0 {
 			return "InvalidAnnotation"
@@ -75,7 +79,7 @@ func (r *SecretContractReconciler) apply(ctx context.Context, s api.SecretContra
 	if !equality.Semantic.DeepEqual(before, obj) {
 		patch := client.StrategicMergeFrom(before, client.MergeFromWithOptimisticLock{})
 		if err := r.Patch(ctx, obj, patch); err != nil {
-			return "PatchFailed"
+			return patchReason(err)
 		}
 		if restarting {
 			restartsTotal.Inc()
@@ -86,4 +90,23 @@ func (r *SecretContractReconciler) apply(ctx context.Context, s api.SecretContra
 		status.WorkloadUID = uid
 	}
 	return configured
+}
+
+// Only the public object name contributes to the annotation key.
+func restartFor(name string) string {
+	return fmt.Sprintf("%s-%x", restartKey, sha256.Sum256([]byte(name)))[:len(restartKey)+17]
+}
+func patchReason(err error) string {
+	switch {
+	case apierrors.IsConflict(err):
+		return "PatchConflict"
+	case apierrors.IsForbidden(err), apierrors.IsUnauthorized(err):
+		return "PatchForbidden"
+	case apierrors.IsInvalid(err), apierrors.IsBadRequest(err):
+		return "PatchInvalid"
+	case apierrors.IsNotFound(err):
+		return missingResource
+	default:
+		return "PatchRetry"
+	}
 }

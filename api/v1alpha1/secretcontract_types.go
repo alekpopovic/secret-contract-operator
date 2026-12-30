@@ -325,6 +325,9 @@ type SecretContractStatus struct {
 	// lastCheckedTime is when the controller last evaluated this contract.
 	// +optional
 	LastCheckedTime *metav1.Time `json:"lastCheckedTime,omitempty"`
+	// LastChangedTime records changes to validation results.
+	// +optional
+	LastChangedTime *metav1.Time `json:"lastChangedTime,omitempty"`
 
 	// conditions represent the current state of the SecretContract resource.
 	// Each condition has a unique type and reflects the status of a specific aspect of the resource.
