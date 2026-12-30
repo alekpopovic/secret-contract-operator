@@ -17,3 +17,7 @@ A metadata-only Secret watch uses a namespace-local reverse index. The controlle
 ## External Secrets Operator
 
 [Require ESO readiness](examples/external.yaml) when a Secret is populated by an ExternalSecret. Only external-secrets.io/v1 (default) and v1beta1 ExternalSecret objects in the same namespace are read. Ready=True is checked every minute when configured. Missing ESO, missing resources or read failures block Ready only with requireExternalSecretReady. Provider messages are discarded. The controller neither syncs data nor verifies that ESO targets this particular Secret.
+
+## Workloads
+
+[Validate several workloads](examples/workloads.yaml). Each apps/v1 Deployment, StatefulSet or DaemonSet is read at most a minute after a change under normal conditions. WorkloadsConfigured reports the result. Set policy.requireWorkloadReference to gate Ready. Every regular container must reference the Secret unless injection.enabled selects a containerName. With injection enabled choose EnvFrom, EnvVars or Volume. Otherwise any combination works. Only non-optional references count. Explicit key selections must cover all required keys. Volume checks require a mount and support Secret and projected sources. These are static reference checks only. They do not resolve subPath, environment overrides or actual application use.

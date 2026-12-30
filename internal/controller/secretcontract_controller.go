@@ -66,10 +66,11 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	}
 	ready := checkKeys(c, secret, err == nil)
 	interval := 10 * time.Minute
-	if c.Spec.ExternalSecretRef != nil {
+	if c.Spec.ExternalSecretRef != nil || len(c.Spec.WorkloadRefs) > 0 {
 		interval = time.Minute
 	}
 	ready = r.external(ctx, c) && ready
+	ready = r.workloads(ctx, c) && ready
 	condition(c, api.SecretContractReady, ready, "Satisfied", "Unsatisfied")
 	return ctrl.Result{RequeueAfter: interval}, r.publish(ctx, c, old)
 }

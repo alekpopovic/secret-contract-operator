@@ -11,6 +11,9 @@ import (
 	api "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
 )
 
+const externalReady = "Ready"
+const unsupported = "UnsupportedReference"
+
 // +kubebuilder:rbac:groups=external-secrets.io,resources=externalsecrets,verbs=get
 
 // Restrict dynamic reads to ESO. Never copy provider-supplied diagnostics.
@@ -19,12 +22,12 @@ func (r *SecretContractReconciler) external(ctx context.Context, c *api.SecretCo
 	ref := c.Spec.ExternalSecretRef
 	if ref == nil {
 		if required {
-			condition(c, api.SecretContractExternalSecretReady, false, "Ready", "ReferenceRequired")
+			condition(c, api.SecretContractExternalSecretReady, false, externalReady, "ReferenceRequired")
 		}
 		return !required
 	}
 	reason := r.externalReason(ctx, client.ObjectKey{Namespace: c.Namespace, Name: ref.Name}, ref)
-	ready := reason == "Ready"
+	ready := reason == externalReady
 	c.Status.ExternalSecretStatus = &api.ExternalSecretContractStatus{Name: ref.Name, Ready: ready, Reason: reason}
 	condition(c, api.SecretContractExternalSecretReady, ready, reason, reason)
 	return !required || ready
@@ -37,7 +40,7 @@ func (r *SecretContractReconciler) externalReason(ctx context.Context, key clien
 		version = "external-secrets.io/v1"
 	}
 	if (ref.Kind != "" && ref.Kind != "ExternalSecret") || (version != "external-secrets.io/v1" && version != "external-secrets.io/v1beta1") {
-		return "UnsupportedReference"
+		return unsupported
 	}
 	obj.SetAPIVersion(version)
 	obj.SetKind("ExternalSecret")
@@ -54,8 +57,8 @@ func (r *SecretContractReconciler) externalReason(ctx context.Context, key clien
 	conditions, _, _ := unstructured.NestedSlice(obj.Object, "status", "conditions")
 	for _, raw := range conditions {
 		item, _ := raw.(map[string]any)
-		if item["type"] == "Ready" && item["status"] == "True" && obj.GetDeletionTimestamp() == nil {
-			return "Ready"
+		if item["type"] == externalReady && item["status"] == "True" && obj.GetDeletionTimestamp() == nil {
+			return externalReady
 		}
 	}
 	return "NotReady"

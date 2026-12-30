@@ -13,7 +13,7 @@ func TestExternal(t *testing.T) {
 	obj := &unstructured.Unstructured{Object: map[string]any{
 		"apiVersion": "external-secrets.io/v1", "kind": "ExternalSecret",
 		"metadata": map[string]any{"namespace": "default", "name": "db"},
-		"status":   map[string]any{"conditions": []any{map[string]any{"type": "Ready", "status": "True", "message": "untrusted"}}},
+		"status":   map[string]any{"conditions": []any{map[string]any{"type": externalReady, "status": "True", "message": "untrusted"}}},
 	}}
 	r := SecretContractReconciler{Reader: fake.NewClientBuilder().WithObjects(obj).Build()}
 	c := &api.SecretContract{}
@@ -34,7 +34,7 @@ func TestExternal(t *testing.T) {
 	}
 	ref.Kind = "Secret"
 	r.external(t.Context(), c)
-	if c.Status.ExternalSecretStatus.Reason != "UnsupportedReference" {
+	if c.Status.ExternalSecretStatus.Reason != unsupported {
 		t.Fatal("unexpected resource allowed")
 	}
 }

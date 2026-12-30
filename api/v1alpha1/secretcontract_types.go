@@ -50,13 +50,14 @@ const (
 )
 
 // SecretInjectionMode describes how a workload is expected to reference the Secret.
-// +kubebuilder:validation:Enum=None;EnvFrom;EnvVars
+// +kubebuilder:validation:Enum=None;EnvFrom;EnvVars;Volume
 type SecretInjectionMode string
 
 const (
 	SecretInjectionModeNone    SecretInjectionMode = "None"
 	SecretInjectionModeEnvFrom SecretInjectionMode = "EnvFrom"
 	SecretInjectionModeEnvVars SecretInjectionMode = "EnvVars"
+	SecretInjectionModeVolume  SecretInjectionMode = "Volume"
 )
 
 // WorkloadKind is the supported workload kind for validation and optional mutation.

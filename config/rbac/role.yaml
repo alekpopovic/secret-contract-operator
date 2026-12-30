@@ -13,6 +13,14 @@ rules:
   - list
   - watch
 - apiGroups:
+  - apps
+  resources:
+  - daemonsets
+  - deployments
+  - statefulsets
+  verbs:
+  - get
+- apiGroups:
   - events.k8s.io
   resources:
   - events

@@ -1,0 +1,19 @@
+apiVersion: secrets.platform.io/v1alpha1
+kind: SecretContract
+metadata:
+  name: shared-config
+spec:
+  secretRef:
+    name: shared-config
+  requiredKeys:
+    - name: CONFIG
+  workloadRefs:
+    - {kind: Deployment, name: api}
+    - {kind: StatefulSet, name: workers}
+    - {kind: DaemonSet, name: agent}
+  injection:
+    enabled: true
+    mode: Volume
+    containerName: app
+  policy:
+    requireWorkloadReference: true
