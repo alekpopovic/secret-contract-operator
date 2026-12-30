@@ -1,0 +1,61 @@
+// Command contract-check validates a Kubernetes Secret JSON document from stdin.
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"time"
+
+	core "k8s.io/api/core/v1"
+	"sigs.k8s.io/yaml"
+
+	api "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
+	"github.com/alekpopovic/secret-contract-operator/internal/contract"
+)
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, "usage: contract-check CONTRACT.yaml < SECRET.json")
+		os.Exit(2)
+	}
+	rules, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Cannot read contract")
+		os.Exit(2)
+	}
+	os.Exit(check(rules, os.Stdin, os.Stdout))
+}
+
+func check(rules []byte, input io.Reader, out io.Writer) int {
+	var c api.SecretContract
+	var s core.Secret
+	const maxSize = 4 << 20
+	raw, err := io.ReadAll(io.LimitReader(input, maxSize+1))
+	if err != nil || len(raw) > maxSize || yaml.UnmarshalStrict(rules, &c) != nil ||
+		c.Kind != "SecretContract" || c.APIVersion != api.GroupVersion.String() || json.Unmarshal(raw, &s) != nil ||
+		s.Kind != "Secret" || s.APIVersion != "v1" || s.Name == "" || s.Name != c.Spec.SecretRef.Name ||
+		(c.Namespace != "" && c.Namespace != s.Namespace) {
+		_, _ = fmt.Fprintln(out, "Invalid or mismatched input")
+		return 2
+	}
+	if s.Data == nil {
+		s.Data = map[string][]byte{}
+	}
+	for key, value := range s.StringData {
+		s.Data[key] = []byte(value)
+	}
+	result := contract.Validate(c.Spec, s.Data, time.Now())
+	if result.Expiring {
+		_, _ = fmt.Fprintln(out, "ExpiryApproaching")
+	}
+	for _, v := range result.Violations {
+		_, _ = fmt.Fprintf(out, "%q %s\n", v.Key, v.Reason)
+	}
+	if len(result.Violations) > 0 {
+		return 1
+	}
+	_, _ = fmt.Fprintln(out, "Key checks passed")
+	return 0
+}

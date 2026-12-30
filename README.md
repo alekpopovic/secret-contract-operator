@@ -43,3 +43,12 @@ Per-contract gauges show readiness, missing key count and rotation age sampled a
 ## Expiration
 
 [Expiry example](examples/expiry.yaml). TLSCertificate checks the validity interval of the first PEM certificate. JWT checks three compact parts, a declared algorithm and integer exp seconds. A warnBefore duration adds ExpiringSoon=True and a Warning Event before expiration while Ready can remain true. Expiration fails validation. These checks do not authenticate tokens, verify signatures, validate a certificate chain or compare private keys.
+
+## Local key checks
+
+```sh
+go build -o bin/contract-check ./cmd/contract-check
+kubectl get secret webapp-database -o json | bin/contract-check examples/basic.yaml
+```
+
+The CLI reads one Secret from standard input (up to 4 MiB), checks its name and any explicit namespace, and runs key and expiry rules offline. Exit codes are 0 for success, 1 for violations and 2 for input errors. It does not run Kubernetes schema validation, workload, rotation or ESO checks. Avoid shell tracing and intermediate files.
