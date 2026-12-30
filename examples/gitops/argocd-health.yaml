@@ -1,0 +1,22 @@
+# Merge the data entry into the existing argocd-cm.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+data:
+  resource.customizations.health.secrets.platform.io_SecretContract: |
+    local health = { status = "Progressing", message = "Waiting for validation" }
+    if obj.status and obj.status.observedGeneration == obj.metadata.generation then
+      for _, condition in ipairs(obj.status.conditions or {}) do
+        if condition.type == "Ready" and condition.observedGeneration == obj.metadata.generation then
+          if condition.status == "True" then
+            health.status = "Healthy"
+          elseif condition.status == "False" then
+            health.status = "Degraded"
+          end
+          health.message = condition.reason
+        end
+      end
+    end
+    return health

@@ -1,0 +1,30 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: contracts
+  namespace: flux-system
+spec:
+  sourceRef: {kind: GitRepository, name: flux-system}
+  path: ./clusters/dev/contracts
+  interval: 5m
+  prune: true
+  wait: true
+  healthCheckExprs:
+    - apiVersion: secrets.platform.io/v1alpha1
+      kind: SecretContract
+      inProgress: "!has(status) || !has(status.observedGeneration) || status.observedGeneration != metadata.generation || !has(status.conditions)"
+      failed: "status.conditions.exists(c, c.type == 'Ready' && c.status == 'False')"
+      current: "status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')"
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: applications
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: contracts
+  sourceRef: {kind: GitRepository, name: flux-system}
+  path: ./clusters/dev/apps
+  interval: 5m
+  prune: true

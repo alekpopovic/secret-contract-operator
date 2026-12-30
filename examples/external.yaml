@@ -1,10 +1,17 @@
 apiVersion: secrets.platform.io/v1alpha1
 kind: SecretContract
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
   name: database-sync
 spec:
   secretRef:
     name: webapp-database
+  requiredKeys:
+    - name: DATABASE_URL
+      format: URI
+    - name: DB_PASSWORD
+      minLength: 16
   externalSecretRef:
     name: database-sync
   policy:

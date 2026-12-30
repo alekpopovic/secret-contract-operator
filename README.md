@@ -79,3 +79,12 @@ helm upgrade --install contracts charts/secret-contract-operator \
 The chart installs the CRD, two replicas with leader election and namespace-scoped roles. On upgrades apply config/crd/bases separately first. The development tag is a placeholder until an image is published. Set namespaced=false for cluster-wide validation. allowWorkloadMutation grants patch access only in the release namespace. remoteGrants accepts a list of exact read grants. See [reusable rule sets](examples/helm-values.yaml).
 
 To enable admission, provision a TLS Secret with SAN contracts-webhook.apps.svc and add `-f examples/admission.yaml --set-string admission.caBundle="$(base64 -w0 ca.crt)"`. Enable metrics.enabled and metrics.serviceMonitor with metrics.tlsSecret and metrics.caConfigMap for verified HTTPS scraping. Grant the scraper GET on /metrics. The certificate SAN must match contracts-metrics.apps.svc. Adjust both names for your release and namespace.
+
+## GitOps and secret stores
+
+Install the operator and CRD before applications. Preconfigure ESO and a SecretStore named vault or aws-secrets-manager with the appropriate provider, identity and permissions. Use one [Vault](examples/eso/vault.yaml) or [AWS Secrets Manager](examples/eso/aws-secrets-manager.yaml) example, adapting its remote path. The remote object should provide DATABASE_URL and DB_PASSWORD.
+
+* Argo CD users can merge the [health check](examples/gitops/argocd-health.yaml) into argocd-cm. In one Application use wave -2 for ESO, wave -1 for [the contract](examples/external.yaml) and wave 0 for workloads. A stale generation remains Progressing. A failed validation can require a sync retry.
+* Flux users can adapt the [Kustomizations](examples/gitops/flux.yaml) to their repository layout. The applications reconciliation depends on the contracts reconciliation. Use a Flux version supporting healthCheckExprs.
+
+Keep workload requirements out of a pre-deployment contract to avoid circular dependencies. GitOps health checks affect synchronization. They do not suspend already running workloads.
