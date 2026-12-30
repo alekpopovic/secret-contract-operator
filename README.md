@@ -88,3 +88,5 @@ Install the operator and CRD before applications. Preconfigure ESO and a SecretS
 * Flux users can adapt the [Kustomizations](examples/gitops/flux.yaml) to their repository layout. The applications reconciliation depends on the contracts reconciliation. Use a Flux version supporting healthCheckExprs.
 
 Keep workload requirements out of a pre-deployment contract to avoid circular dependencies. GitOps health checks affect synchronization. They do not suspend already running workloads.
+
+Run `make test-e2e` with Docker, Kind and kubectl. The suite creates a disposable cluster with an isolated kubeconfig, checks [Secret creation, deletion and recreation](examples/watch.yaml), then verifies authenticated metrics. Use a unique KIND_CLUSTER name. The test uses a self-signed metrics endpoint in the disposable cluster.

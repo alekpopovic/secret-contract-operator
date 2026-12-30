@@ -1,0 +1,7 @@
+apiVersion: secrets.platform.io/v1alpha1
+kind: SecretContract
+metadata:
+  name: watch-smoke
+spec:
+  secretRef:
+    name: watch-smoke
