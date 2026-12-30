@@ -31,8 +31,8 @@ func TestRotationAge(t *testing.T) {
 }
 
 func TestOptIn(t *testing.T) {
-	d := &apps.Deployment{ObjectMeta: metav1.ObjectMeta{Name: "app", Namespace: "default", UID: "uid"}}
-	d.Spec.Template.Spec.Containers = []core.Container{{Name: "app"}}
+	d := &apps.Deployment{Name: testApp, Namespace: testNS, UID: "uid"}
+	d.Spec.Template.Spec.Containers = []core.Container{{Name: testApp}}
 	cl := fake.NewClientBuilder().WithObjects(d).Build()
 	r := SecretContractReconciler{Client: cl, Reader: cl}
 	c := &api.SecretContract{}

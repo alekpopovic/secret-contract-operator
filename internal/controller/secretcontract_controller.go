@@ -31,6 +31,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
@@ -41,6 +42,7 @@ import (
 type SecretContractReconciler struct {
 	client.Client
 	AllowMutation bool
+	Workers       int
 	Reader        client.Reader
 	Recorder      events.EventRecorder
 }
@@ -179,5 +181,5 @@ func (r *SecretContractReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&api.SecretContract{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		WatchesMetadata(&core.Secret{}, handler.EnqueueRequestsFromMapFunc(r.requests)).
-		Named("secretcontract").Complete(r)
+		WithOptions(controller.Options{MaxConcurrentReconciles: r.Workers}).Named("secretcontract").Complete(r)
 }

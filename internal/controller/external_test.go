@@ -12,12 +12,12 @@ import (
 func TestExternal(t *testing.T) {
 	obj := &unstructured.Unstructured{Object: map[string]any{
 		"apiVersion": "external-secrets.io/v1", "kind": "ExternalSecret",
-		"metadata": map[string]any{"namespace": "default", "name": "db"},
+		"metadata": map[string]any{"namespace": testNS, "name": "db"},
 		"status":   map[string]any{"conditions": []any{map[string]any{"type": externalReady, "status": "True", "message": "untrusted"}}},
 	}}
 	r := SecretContractReconciler{Reader: fake.NewClientBuilder().WithObjects(obj).Build()}
 	c := &api.SecretContract{}
-	c.Namespace = "default"
+	c.Namespace = testNS
 	ref := &api.ExternalSecretReference{Name: "db"}
 	c.Spec.ExternalSecretRef = ref
 	c.Spec.Policy = &api.SecretContractPolicy{RequireExternalSecretReady: true}

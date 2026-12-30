@@ -10,6 +10,7 @@ import (
 )
 
 func TestValidate(t *testing.T) {
+	const badFormat = "InvalidFormat"
 	b := make([]byte, 8)
 	rand.Read(b)
 	for _, tc := range []struct {
@@ -25,12 +26,12 @@ func TestValidate(t *testing.T) {
 		{api.SecretKeyRule{MaxLength: new(int32(7))}, b, "TooLong"},
 		{api.SecretKeyRule{Pattern: "^$"}, b, "PatternMismatch"},
 		{api.SecretKeyRule{Pattern: "["}, b, "InvalidPattern"},
-		{api.SecretKeyRule{Format: api.SecretKeyFormatJSON}, []byte{'{'}, "InvalidFormat"},
+		{api.SecretKeyRule{Format: api.SecretKeyFormatJSON}, []byte{'{'}, badFormat},
 		{api.SecretKeyRule{Format: api.SecretKeyFormatJSON}, []byte{'{', '}'}, ""},
-		{api.SecretKeyRule{Format: api.SecretKeyFormatURI}, []byte("/relative"), "InvalidFormat"},
+		{api.SecretKeyRule{Format: api.SecretKeyFormatURI}, []byte("/relative"), badFormat},
 		{api.SecretKeyRule{Format: api.SecretKeyFormatURI}, []byte("https://example.org"), ""},
 		{api.SecretKeyRule{Format: api.SecretKeyFormatPEM}, pem.EncodeToMemory(&pem.Block{Type: "TEST", Bytes: b}), ""},
-		{api.SecretKeyRule{Format: api.SecretKeyFormatPEM}, b, "InvalidFormat"},
+		{api.SecretKeyRule{Format: api.SecretKeyFormatPEM}, b, badFormat},
 		{api.SecretKeyRule{}, b, ""},
 	} {
 		tc.rule.Name = "INPUT"

@@ -74,6 +74,9 @@ const (
 )
 
 // SecretContractSpec defines the desired state of SecretContract.
+// +kubebuilder:validation:XValidation:rule="!has(self.policy) || !has(self.policy.requireExternalSecretReady) || !self.policy.requireExternalSecretReady || has(self.externalSecretRef)",message="externalSecretRef required"
+// +kubebuilder:validation:XValidation:rule="!has(self.rotation) || !has(self.rotation.restartOnChange) || !self.rotation.restartOnChange || (has(self.workloadRefs) && size(self.workloadRefs)>0)",message="restart requires workloadRefs"
+// +kubebuilder:validation:XValidation:rule="!has(self.injection) || !has(self.injection.managed) || !self.injection.managed || (self.injection.enabled && self.injection.mode in ['EnvVars','EnvFrom'] && has(self.workloadRefs) && size(self.workloadRefs)>0)",message="managed injection requires enabled EnvVars or EnvFrom and workloadRefs"
 type SecretContractSpec struct {
 	// secretRef references the local Kubernetes Secret that must satisfy this contract.
 	// The Secret must be in the same namespace as the SecretContract.
@@ -84,6 +87,7 @@ type SecretContractSpec struct {
 	// +listType=map
 	// +listMapKey=name
 	// +optional
+	// +kubebuilder:validation:MaxItems=128
 	RequiredKeys []SecretKeyRule `json:"requiredKeys,omitempty"`
 
 	// externalSecretRef optionally references an ExternalSecret-like object to check for readiness.
@@ -97,6 +101,7 @@ type SecretContractSpec struct {
 	// +listMapKey=kind
 	// +listMapKey=name
 	// +optional
+	// +kubebuilder:validation:MaxItems=32
 	WorkloadRefs []WorkloadReference `json:"workloadRefs,omitempty"`
 
 	// injection configures optional workload reference validation or mutation.
@@ -125,6 +130,8 @@ type LocalSecretReference struct {
 }
 
 // SecretKeyRule defines validation rules for one Secret key.
+// +kubebuilder:validation:XValidation:rule="!has(self.minLength) || !has(self.maxLength) || self.minLength <= self.maxLength",message="minLength exceeds maxLength"
+// +kubebuilder:validation:XValidation:rule="!has(self.warnBefore) || (self.format in ['TLSCertificate','JWT'] && duration(self.warnBefore) > duration('0s'))",message="warnBefore requires a positive duration and an expiring format"
 type SecretKeyRule struct {
 	// warnBefore requests an early warning for TLSCertificate or JWT expiration.
 	// +optional
@@ -158,6 +165,7 @@ type SecretKeyRule struct {
 
 	// pattern is an optional regular expression the value must match.
 	// +optional
+	// +kubebuilder:validation:MaxLength=1024
 	Pattern string `json:"pattern,omitempty"`
 
 	// format is an optional semantic value format check.
@@ -230,6 +238,7 @@ type InjectionPolicy struct {
 }
 
 // RotationPolicy configures optional rotation checks and opt-in restarts.
+// +kubebuilder:validation:XValidation:rule="!has(self.maxAge) || duration(self.maxAge) > duration('0s')",message="maxAge must be positive"
 type RotationPolicy struct {
 	// restartOnChange controls whether referenced workloads may be restarted when the Secret changes.
 	// +kubebuilder:default:=false

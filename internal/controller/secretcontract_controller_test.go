@@ -34,12 +34,18 @@ import (
 	api "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
 )
 
+const (
+	testNS  = "default"
+	testKey = "KEY"
+	testApp = "app"
+)
+
 var _ = Describe("validation", func() {
 	It("reports transitions without disclosing values or rewriting stable status", func() {
-		obj := metav1.ObjectMeta{Name: "validation", Namespace: "default"}
+		obj := metav1.ObjectMeta{Name: "validation", Namespace: testNS}
 		c := &api.SecretContract{ObjectMeta: obj, Spec: api.SecretContractSpec{
 			SecretRef:    api.LocalSecretReference{Name: obj.Name},
-			RequiredKeys: []api.SecretKeyRule{{Name: "KEY", MinLength: new(int32(24)), Pattern: "^[a-f0-9]+$"}},
+			RequiredKeys: []api.SecretKeyRule{{Name: testKey, MinLength: new(int32(24)), Pattern: "^[a-f0-9]+$"}},
 		}}
 		Expect(k8sClient.Create(ctx, c)).To(Succeed())
 		recorder := events.NewFakeRecorder(20)
@@ -63,9 +69,9 @@ var _ = Describe("validation", func() {
 		s := &core.Secret{ObjectMeta: obj}
 		Expect(k8sClient.Create(ctx, s)).To(Succeed())
 		reconcile(false)
-		Expect(c.Status.MissingKeys).To(Equal([]string{"KEY"}))
+		Expect(c.Status.MissingKeys).To(Equal([]string{testKey}))
 		for _, tc := range []struct{ input, reason string }{{"", "EmptyValue"}, {canary[:10], "TooShort"}, {canary + "!", "PatternMismatch"}, {canary, ""}} {
-			s.Data = map[string][]byte{"KEY": []byte(tc.input)}
+			s.Data = map[string][]byte{testKey: []byte(tc.input)}
 			Expect(k8sClient.Update(ctx, s)).To(Succeed())
 			reconcile(tc.reason == "")
 			if tc.reason != "" {
@@ -80,5 +86,14 @@ var _ = Describe("validation", func() {
 		for len(recorder.Events) > 0 {
 			Expect(strings.Contains(<-recorder.Events, canary)).To(BeFalse())
 		}
+	})
+})
+
+var _ = Describe("admission rules", func() {
+	It("rejects impossible constraints", func() {
+		c := &api.SecretContract{Name: "invalid", Namespace: testNS}
+		c.Spec.SecretRef.Name = "db"
+		c.Spec.RequiredKeys = []api.SecretKeyRule{{Name: testKey, MinLength: new(int32(8)), MaxLength: new(int32(1))}}
+		Expect(k8sClient.Create(ctx, c)).To(MatchError(ContainSubstring("minLength exceeds maxLength")))
 	})
 })

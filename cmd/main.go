@@ -27,8 +27,10 @@ import (
 
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
+	"k8s.io/apimachinery/pkg/util/validation"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
@@ -54,6 +56,10 @@ func init() {
 
 // nolint:gocyclo
 func main() {
+	var namespace string
+	var workers int
+	flag.StringVar(&namespace, "watch-namespace", "", "Restrict watches to one namespace")
+	flag.IntVar(&workers, "workers", 2, "Concurrent reconciliations (1 to 32)")
 	var metricsAddr string
 	var metricsCertPath, metricsCertName, metricsCertKey string
 	var webhookCertPath, webhookCertName, webhookCertKey string
@@ -81,7 +87,7 @@ func main() {
 	flag.BoolVar(&enableHTTP2, "enable-http2", false,
 		"If set, HTTP/2 will be enabled for the metrics and webhook servers")
 	opts := zap.Options{
-		Development: true,
+		Development: false,
 	}
 	opts.BindFlags(flag.CommandLine)
 	flag.Parse()
@@ -155,8 +161,17 @@ func main() {
 		metricsServerOptions.KeyName = metricsCertKey
 	}
 
+	cacheOptions := cache.Options{ReaderFailOnMissingInformer: true}
+	if workers < 1 || workers > 32 || (namespace != "" && len(validation.IsDNS1123Label(namespace)) != 0) {
+		setupLog.Error(nil, "Invalid workers or watch namespace")
+		os.Exit(2)
+	}
+	if namespace != "" {
+		cacheOptions.DefaultNamespaces = map[string]cache.Config{namespace: {}}
+	}
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme:                 scheme,
+		Cache:                  cacheOptions,
 		Metrics:                metricsServerOptions,
 		WebhookServer:          webhookServer,
 		HealthProbeBindAddress: probeAddr,
@@ -182,6 +197,7 @@ func main() {
 	if err := (&controller.SecretContractReconciler{
 		Client:        mgr.GetClient(),
 		AllowMutation: allowMutation,
+		Workers:       workers,
 		Reader:        mgr.GetAPIReader(),
 		Recorder:      mgr.GetEventRecorder("secret-contract-operator"),
 	}).SetupWithManager(mgr); err != nil {

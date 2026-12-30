@@ -20,11 +20,11 @@ func TestCheck(t *testing.T) {
 	random := make([]byte, 16)
 	rand.Read(random)
 	canary := hex.EncodeToString(random)
-	s := core.Secret{}
-	s.Name = "webapp-database"
-	s.Kind = "Secret"
-	s.APIVersion = "v1"
-	s.StringData = map[string]string{"DATABASE_URL": canary}
+	s := core.Secret{
+		Name:       "webapp-database",
+		Kind:       "Secret",
+		APIVersion: "v1",
+		StringData: map[string]string{"DATABASE_URL": canary}}
 	raw, err := json.Marshal(s)
 	if err != nil {
 		t.Fatal("encoding failed")

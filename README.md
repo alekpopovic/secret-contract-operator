@@ -54,3 +54,7 @@ kubectl get secret webapp-database -o json | bin/contract-check examples/basic.y
 The CLI reads one Secret from standard input (up to 4 MiB), checks its name and any explicit namespace, and runs key and expiry rules offline. Exit codes are 0 for success, 1 for violations and 2 for input errors. It does not run Kubernetes schema validation, workload, rotation or ESO checks. Avoid shell tracing and intermediate files.
 
 Development requires Go 1.27.5 (see go.mod). Docker and the development container use the same toolchain.
+
+## Scope and limits
+
+Use `--watch-namespace=default --workers=2` to watch one namespace. The binary defaults to all namespaces and two workers (range 1–32). Restrict RBAC separately. Leader election uses Leases. Controller-runtime rate limits API errors and retries with backoff. Dependency readiness is rechecked on a timer. Admission limits contracts to 128 rules, 32 workloads and 1024 characters per pattern. CEL rejects contradictory lengths, invalid duration policies and incomplete mutation settings.
