@@ -5,28 +5,31 @@ metadata:
   name: manager-role
 rules:
 - apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - events.k8s.io
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+- apiGroups:
   - secrets.platform.io
   resources:
   - secretcontracts
   verbs:
-  - create
-  - delete
   - get
   - list
-  - patch
-  - update
   - watch
-- apiGroups:
-  - secrets.platform.io
-  resources:
-  - secretcontracts/finalizers
-  verbs:
-  - update
 - apiGroups:
   - secrets.platform.io
   resources:
   - secretcontracts/status
   verbs:
-  - get
-  - patch
   - update

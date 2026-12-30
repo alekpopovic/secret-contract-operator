@@ -17,72 +17,69 @@ limitations under the License.
 package controller
 
 import (
-	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/types"
-	"sigs.k8s.io/controller-runtime/pkg/reconcile"
-
+	core "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/tools/events"
+	"k8s.io/utils/ptr"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	secretsv1alpha1 "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
+	api "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
 )
 
-var _ = Describe("SecretContract Controller", func() {
-	Context("When reconciling a resource", func() {
-		const resourceName = "test-resource"
-
-		ctx := context.Background()
-
-		typeNamespacedName := types.NamespacedName{
-			Name:      resourceName,
-			Namespace: "default", // TODO(user):Modify as needed
+var _ = Describe("validation", func() {
+	It("reports transitions without disclosing values or rewriting stable status", func() {
+		obj := metav1.ObjectMeta{Name: "validation", Namespace: "default"}
+		c := &api.SecretContract{ObjectMeta: obj, Spec: api.SecretContractSpec{
+			SecretRef:    api.LocalSecretReference{Name: obj.Name},
+			RequiredKeys: []api.SecretKeyRule{{Name: "KEY", MinLength: ptr.To(int32(24)), Pattern: "^[a-f0-9]+$"}},
+		}}
+		Expect(k8sClient.Create(ctx, c)).To(Succeed())
+		recorder := events.NewFakeRecorder(20)
+		r := SecretContractReconciler{Client: k8sClient, Reader: k8sClient, Recorder: recorder}
+		key := client.ObjectKeyFromObject(c)
+		random := make([]byte, 16)
+		rand.Read(random)
+		canary := hex.EncodeToString(random)
+		reconcile := func(ready bool) {
+			_, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: key})
+			Expect(err).NotTo(HaveOccurred())
+			c = &api.SecretContract{}
+			Expect(k8sClient.Get(ctx, key, c)).To(Succeed())
+			raw, err := json.Marshal(c.Status)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(strings.Contains(string(raw), canary)).To(BeFalse())
+			Expect(meta.IsStatusConditionTrue(c.Status.Conditions, string(api.SecretContractReady))).To(Equal(ready))
 		}
-		secretcontract := &secretsv1alpha1.SecretContract{}
-
-		BeforeEach(func() {
-			By("creating the custom resource for the Kind SecretContract")
-			err := k8sClient.Get(ctx, typeNamespacedName, secretcontract)
-			if err != nil && errors.IsNotFound(err) {
-				resource := &secretsv1alpha1.SecretContract{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      resourceName,
-						Namespace: "default",
-					},
-					Spec: secretsv1alpha1.SecretContractSpec{
-						SecretRef: secretsv1alpha1.LocalSecretReference{
-							Name: "test-secret",
-						},
-					},
-				}
-				Expect(k8sClient.Create(ctx, resource)).To(Succeed())
+		reconcile(false)
+		Expect(meta.IsStatusConditionFalse(c.Status.Conditions, string(api.SecretContractSecretExists))).To(BeTrue())
+		s := &core.Secret{ObjectMeta: obj}
+		Expect(k8sClient.Create(ctx, s)).To(Succeed())
+		reconcile(false)
+		Expect(c.Status.MissingKeys).To(Equal([]string{"KEY"}))
+		for _, tc := range []struct{ input, reason string }{{"", "EmptyValue"}, {canary[:10], "TooShort"}, {canary + "!", "PatternMismatch"}, {canary, ""}} {
+			s.Data = map[string][]byte{"KEY": []byte(tc.input)}
+			Expect(k8sClient.Update(ctx, s)).To(Succeed())
+			reconcile(tc.reason == "")
+			if tc.reason != "" {
+				Expect(c.Status.Violations[0].Reason).To(Equal(tc.reason))
 			}
-		})
-
-		AfterEach(func() {
-			// TODO(user): Cleanup logic after each test, like removing the resource instance.
-			resource := &secretsv1alpha1.SecretContract{}
-			err := k8sClient.Get(ctx, typeNamespacedName, resource)
-			Expect(err).NotTo(HaveOccurred())
-
-			By("Cleanup the specific resource instance SecretContract")
-			Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
-		})
-		It("should successfully reconcile the resource", func() {
-			By("Reconciling the created resource")
-			controllerReconciler := &SecretContractReconciler{
-				Client: k8sClient,
-				Scheme: k8sClient.Scheme(),
-			}
-
-			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{
-				NamespacedName: typeNamespacedName,
-			})
-			Expect(err).NotTo(HaveOccurred())
-			// TODO(user): Add more specific assertions depending on your controller's reconciliation logic.
-			// Example: If you expect a certain status condition after reconciliation, verify it here.
-		})
+		}
+		Expect(c.Status.Violations).To(BeEmpty())
+		rv := c.ResourceVersion
+		reconcile(true)
+		Expect(c.ResourceVersion).To(Equal(rv))
+		Expect(recorder.Events).To(HaveLen(2))
+		for len(recorder.Events) > 0 {
+			Expect(strings.Contains(<-recorder.Events, canary)).To(BeFalse())
+		}
 	})
 })
