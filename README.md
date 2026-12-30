@@ -90,3 +90,7 @@ Install the operator and CRD before applications. Preconfigure ESO and a SecretS
 Keep workload requirements out of a pre-deployment contract to avoid circular dependencies. GitOps health checks affect synchronization. They do not suspend already running workloads.
 
 Run `make test-e2e` with Docker, Kind and kubectl. The suite creates a disposable cluster with an isolated kubeconfig, checks [Secret creation, deletion and recreation](examples/watch.yaml), then verifies authenticated metrics. Use a unique KIND_CLUSTER name. The test uses a self-signed metrics endpoint in the disposable cluster.
+
+## Delivery
+
+CI checks Go versions, generated files, race tests, lint, Helm and Kind. Dependabot tracks modules, container dependencies and workflow actions. The [release workflow](.github/workflows/release.yml) runs on semantic version tags, checks for fixable high and critical vulnerabilities and publishes a signed GHCR image with a Helm package and CycloneDX SBOM. The image build targets Linux amd64. A branch push does not publish a release.

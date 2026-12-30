@@ -1,0 +1,68 @@
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions: {}
+concurrency: release-${{ github.ref }}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417
+        with:
+          go-version-file: go.mod
+      - run: |
+          [[ $GITHUB_REF_NAME =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          go mod verify
+          make test lint
+          git diff --exit-code
+          go install sigs.k8s.io/kind@v0.32.0
+          make test-e2e
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
+        with:
+          version: v3.15.3
+      - name: Build tagged image and chart
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_REF_NAME"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build -t "$image" .
+          helm lint charts/secret-contract-operator
+          helm package charts/secret-contract-operator --version "${GITHUB_REF_NAME#v}" --app-version "$GITHUB_REF_NAME"
+      - name: Fail on fixable critical or high findings
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ env.IMAGE }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Export image SBOM
+        run: trivy image --format cyclonedx --output sbom.cdx.json "$IMAGE"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - name: Publish and sign image by digest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          cosign sign --yes "$digest"
+          echo "$digest" > image.txt
+          sha256sum ./*.tgz image.txt sbom.cdx.json > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes ./*.tgz sbom.cdx.json image.txt SHA256SUMS

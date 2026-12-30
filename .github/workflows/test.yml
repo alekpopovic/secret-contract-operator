@@ -31,7 +31,14 @@ jobs:
           grep -Fx "FROM golang:$version AS builder" Dockerfile
           grep -F '"image": "golang:'"$version"'"' .devcontainer/devcontainer.json
 
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
+        with:
+          version: v3.15.3
       - name: Running Tests
         run: |
           go mod tidy
           make test
+          git diff --exit-code
+          go test -race ./internal/...
+          helm lint charts/secret-contract-operator
+          helm template contracts charts/secret-contract-operator -f examples/helm-values.yaml >/dev/null
