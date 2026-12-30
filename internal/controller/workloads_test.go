@@ -37,3 +37,21 @@ func TestReferences(t *testing.T) {
 	ctr.VolumeMounts = []core.VolumeMount{{Name: "vol"}}
 	check(configured)
 }
+
+func TestRemoteScope(t *testing.T) {
+	c := &api.SecretContract{}
+	c.Namespace = "tenant"
+	c.Spec.SecretRef = api.LocalSecretReference{Name: "db", Namespace: "shared"}
+	r := SecretContractReconciler{}
+	if _, ok := r.secretKey(c); ok {
+		t.Fatal("remote read without grant")
+	}
+	r.Grants = map[string]bool{"tenant/shared/db": true}
+	if _, ok := r.secretKey(c); !ok {
+		t.Fatal("explicit grant rejected")
+	}
+	c.Spec.WorkloadRefs = []api.WorkloadReference{{Name: testApp}}
+	if _, ok := r.secretKey(c); ok {
+		t.Fatal("remote workload allowed")
+	}
+}

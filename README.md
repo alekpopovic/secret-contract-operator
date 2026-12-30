@@ -1,6 +1,6 @@
 # Secret Contract Operator
 
-Define the keys an application needs in a Kubernetes Secret. Each SecretContract references a Secret in its own namespace. The controller must never copy Secret contents to diagnostics or write to Secrets. Restrict contract authoring to trusted operators because validation outcomes can reveal information about data.
+Define the keys an application needs in a Kubernetes Secret. Secret references default to the contract namespace. The controller must never copy Secret contents to diagnostics or write to Secrets. Restrict contract authoring to trusted operators because validation outcomes can reveal information about data.
 
 [Basic contract](examples/basic.yaml) · [Complete specification](config/samples/secrets_v1alpha1_secretcontract.yaml)
 
@@ -58,3 +58,5 @@ Development requires Go 1.27.5 (see go.mod). Docker and the development containe
 ## Scope and limits
 
 Use `--watch-namespace=default --workers=2` to watch one namespace. The binary defaults to all namespaces and two workers (range 1–32). Restrict RBAC separately. Leader election uses Leases. Controller-runtime rate limits API errors and retries with backoff. Dependency readiness is rechecked on a timer. Admission limits contracts to 128 rules, 32 workloads and 1024 characters per pattern. CEL rejects contradictory lengths, invalid duration policies and incomplete mutation settings.
+
+[Remote validation](examples/remote.yaml) is denied unless the manager has an exact, repeatable `--allow-secret-read=tenant/shared/db` grant (contract namespace, source namespace, Secret name) and RBAC permits the read. Grant only to fully trusted namespaces. Pattern checks can reveal information about contents. Use a resourceNames-restricted get Role in the source namespace with a scoped manager. Remote checks poll every minute outside watch scope. They cannot specify workload or ESO references or change workloads.

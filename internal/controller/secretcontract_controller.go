@@ -41,6 +41,7 @@ import (
 
 type SecretContractReconciler struct {
 	client.Client
+	Grants        map[string]bool
 	AllowMutation bool
 	Workers       int
 	Reader        client.Reader
@@ -68,14 +69,36 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	}
 	old := c.Status.DeepCopy()
 	c.Status = api.SecretContractStatus{SecretName: c.Spec.SecretRef.Name, ObservedGeneration: c.Generation, LastCheckedTime: old.LastCheckedTime}
-	secret := &core.Secret{}
-	err := r.Reader.Get(ctx, client.ObjectKey{Namespace: c.Namespace, Name: c.Spec.SecretRef.Name}, secret)
-	if err != nil && !apierrors.IsNotFound(err) {
-		return ctrl.Result{}, errors.New("secret read failed")
+	key, allowed := r.secretKey(c)
+	if !allowed {
+		condition(c, api.SecretContractReady, false, "Satisfied", "ReferenceDenied")
+		observe(c, false, 0)
+		return ctrl.Result{}, r.publish(ctx, c, old)
 	}
-	ready, deadline := checkKeys(c, secret, err == nil)
+	secret := &core.Secret{}
+	err := r.Reader.Get(ctx, key, secret)
+	if err != nil && !apierrors.IsNotFound(err) {
+		condition(c, api.SecretContractReady, false, "Satisfied", "ReadFailed")
+		observe(c, false, 0)
+		return ctrl.Result{}, errors.Join(errors.New("secret read failed"), r.publish(ctx, c, old))
+	}
+	return r.evaluate(ctx, c, old, secret, err == nil, key.Namespace != c.Namespace)
+}
+
+func (r *SecretContractReconciler) secretKey(c *api.SecretContract) (client.ObjectKey, bool) {
+	ref := c.Spec.SecretRef
+	key := client.ObjectKey{Namespace: c.Namespace, Name: ref.Name}
+	if ref.Namespace == "" || ref.Namespace == c.Namespace {
+		return key, true
+	}
+	key.Namespace = ref.Namespace
+	return key, r.Grants[c.Namespace+"/"+key.String()] && c.Spec.ExternalSecretRef == nil && len(c.Spec.WorkloadRefs) == 0 && !wantsPatch(c.Spec)
+}
+
+func (r *SecretContractReconciler) evaluate(ctx context.Context, c *api.SecretContract, old *api.SecretContractStatus, secret *core.Secret, exists, remote bool) (ctrl.Result, error) {
+	ready, deadline := checkKeys(c, secret, exists)
 	interval := 10 * time.Minute
-	if c.Spec.ExternalSecretRef != nil || len(c.Spec.WorkloadRefs) > 0 {
+	if remote || c.Spec.ExternalSecretRef != nil || len(c.Spec.WorkloadRefs) > 0 {
 		interval = time.Minute
 	}
 	if deadline > 0 {
@@ -88,7 +111,7 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	}
 	ready = rotationOK && ready
 	version := ""
-	if ready && err == nil {
+	if ready && exists {
 		version = secret.ResourceVersion
 	}
 	ready = r.workloads(ctx, c, old, version) && ready
@@ -161,7 +184,7 @@ const secretIndex = "spec.secretRef.name"
 
 func (r *SecretContractReconciler) requests(ctx context.Context, obj client.Object) []ctrl.Request {
 	var list api.SecretContractList
-	if err := r.List(ctx, &list, client.InNamespace(obj.GetNamespace()), client.MatchingFields{secretIndex: obj.GetName()}); err != nil {
+	if err := r.List(ctx, &list, client.MatchingFields{secretIndex: client.ObjectKeyFromObject(obj).String()}); err != nil {
 		ctrl.LoggerFrom(ctx).Error(err, "Cannot map Secret metadata")
 		return nil
 	}
@@ -174,7 +197,11 @@ func (r *SecretContractReconciler) requests(ctx context.Context, obj client.Obje
 
 func (r *SecretContractReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if err := mgr.GetFieldIndexer().IndexField(context.Background(), &api.SecretContract{}, secretIndex, func(o client.Object) []string {
-		return []string{o.(*api.SecretContract).Spec.SecretRef.Name}
+		key, allowed := r.secretKey(o.(*api.SecretContract))
+		if !allowed {
+			return nil
+		}
+		return []string{key.String()}
 	}); err != nil {
 		return err
 	}

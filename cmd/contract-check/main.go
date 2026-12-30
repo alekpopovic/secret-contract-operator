@@ -36,7 +36,8 @@ func check(rules []byte, input io.Reader, out io.Writer) int {
 	if err != nil || len(raw) > maxSize || yaml.UnmarshalStrict(rules, &c) != nil ||
 		c.Kind != "SecretContract" || c.APIVersion != api.GroupVersion.String() || json.Unmarshal(raw, &s) != nil ||
 		s.Kind != "Secret" || s.APIVersion != "v1" || s.Name == "" || s.Name != c.Spec.SecretRef.Name ||
-		(c.Namespace != "" && c.Namespace != s.Namespace) {
+		(c.Spec.SecretRef.Namespace != "" && c.Spec.SecretRef.Namespace != s.Namespace) ||
+		(c.Spec.SecretRef.Namespace == "" && c.Namespace != "" && c.Namespace != s.Namespace) {
 		_, _ = fmt.Fprintln(out, "Invalid or mismatched input")
 		return 2
 	}

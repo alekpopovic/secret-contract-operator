@@ -1,0 +1,10 @@
+apiVersion: secrets.platform.io/v1alpha1
+kind: SecretContract
+metadata:
+  name: remote-check
+  namespace: tenant
+spec:
+  secretRef: {namespace: shared, name: db}
+  requiredKeys:
+    - name: DATABASE_URL
+      format: URI

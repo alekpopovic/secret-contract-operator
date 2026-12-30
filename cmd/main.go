@@ -56,6 +56,11 @@ func init() {
 
 // nolint:gocyclo
 func main() {
+	grants := map[string]bool{}
+	flag.Func("allow-secret-read", "Contract namespace/source namespace/Secret name", func(value string) error {
+		grants[value] = true
+		return nil
+	})
 	var namespace string
 	var workers int
 	flag.StringVar(&namespace, "watch-namespace", "", "Restrict watches to one namespace")
@@ -198,6 +203,7 @@ func main() {
 		Client:        mgr.GetClient(),
 		AllowMutation: allowMutation,
 		Workers:       workers,
+		Grants:        grants,
 		Reader:        mgr.GetAPIReader(),
 		Recorder:      mgr.GetEventRecorder("secret-contract-operator"),
 	}).SetupWithManager(mgr); err != nil {

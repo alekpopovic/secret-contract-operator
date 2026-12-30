@@ -78,8 +78,8 @@ const (
 // +kubebuilder:validation:XValidation:rule="!has(self.rotation) || !has(self.rotation.restartOnChange) || !self.rotation.restartOnChange || (has(self.workloadRefs) && size(self.workloadRefs)>0)",message="restart requires workloadRefs"
 // +kubebuilder:validation:XValidation:rule="!has(self.injection) || !has(self.injection.managed) || !self.injection.managed || (self.injection.enabled && self.injection.mode in ['EnvVars','EnvFrom'] && has(self.workloadRefs) && size(self.workloadRefs)>0)",message="managed injection requires enabled EnvVars or EnvFrom and workloadRefs"
 type SecretContractSpec struct {
-	// secretRef references the local Kubernetes Secret that must satisfy this contract.
-	// The Secret must be in the same namespace as the SecretContract.
+	// secretRef references the Kubernetes Secret that must satisfy this contract.
+	// Cross-namespace validation requires a specific administrator grant.
 	// +required
 	SecretRef LocalSecretReference `json:"secretRef"`
 
@@ -119,8 +119,14 @@ type SecretContractSpec struct {
 	Policy *SecretContractPolicy `json:"policy,omitempty"`
 }
 
-// LocalSecretReference identifies a Secret in the same namespace as the SecretContract.
+// LocalSecretReference defaults to the contract namespace.
 type LocalSecretReference struct {
+	// namespace allows explicitly authorized read-only checks.
+	// +optional
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	Namespace string `json:"namespace,omitempty"`
+
 	// name is the local Kubernetes Secret name.
 	// +required
 	// +kubebuilder:validation:MinLength=1
