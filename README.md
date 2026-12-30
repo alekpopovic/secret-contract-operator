@@ -33,3 +33,9 @@ Workload writes require all of the following.
 * Restrict contract writers as tightly as workload admins. They can cause code to receive Secrets. Avoid competing controllers managing the same fields.
 
 On first valid observation the controller records a baseline per workload. Later resourceVersion changes, including metadata edits, update the pod template annotation secret-contract.io/secret-resource-version (configurable via restartAnnotation). Rollout behavior depends on the workload strategy. OnDelete requires manual replacement. Injection itself may cause a rollout. Removing a contract does not undo changes.
+
+## Monitoring
+
+Enable the [ServiceMonitor](config/prometheus/monitor.yaml) in config/default and bind the metrics reader role to Prometheus. Use a trusted serving certificate and CA verification for production. Import the [Grafana dashboard](examples/monitoring/grafana.json) and apply the [PrometheusRule](examples/monitoring/rules.yaml) with your selector labels. Adapt the job matcher to your scrape config.
+
+Per-contract gauges show readiness, missing key count and rotation age sampled at evaluation. Aggregate counters measure failed evaluations and successful restart patches. Reconcile latency includes API calls. Controller-runtime exports queue and error metrics. No values, keys or provider messages appear in labels. Limit access to names and validation outcomes. Debug logs report counts and readiness only.

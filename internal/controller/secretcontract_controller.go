@@ -51,11 +51,17 @@ type SecretContractReconciler struct {
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
 func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+	start := time.Now()
+	defer func() { duration.Observe(time.Since(start).Seconds()) }()
 	c := &api.SecretContract{}
 	if err := r.Get(ctx, req.NamespacedName, c); err != nil {
+		if apierrors.IsNotFound(err) {
+			forget(req.NamespacedName)
+		}
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 	if !c.DeletionTimestamp.IsZero() {
+		forget(req.NamespacedName)
 		return ctrl.Result{}, nil
 	}
 	old := c.Status.DeepCopy()
@@ -82,6 +88,8 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	}
 	ready = r.workloads(ctx, c, old, version) && ready
 	condition(c, api.SecretContractReady, ready, "Satisfied", "Unsatisfied")
+	observe(c, ready, next)
+	ctrl.LoggerFrom(ctx).V(1).Info("Evaluated contract", "ready", ready, "violations", len(c.Status.Violations))
 	return ctrl.Result{RequeueAfter: interval}, r.publish(ctx, c, old)
 }
 

@@ -1,0 +1,29 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: secret-contract-alerts
+spec:
+  groups:
+    - name: secret-contracts
+      rules:
+        - alert: SecretContractNotReady
+          expr: secretcontract_ready == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Check {{ $labels.contract_namespace }}/{{ $labels.contract }}'
+        - alert: SecretContractReconcileErrors
+          expr: sum(rate(controller_runtime_reconcile_errors_total{controller="secretcontract"}[5m])) > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Secret contract reconciliation is failing
+        - alert: SecretContractOperatorMissing
+          expr: absent(up{job=~".*secret-contract-operator.*"} == 1)
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: No healthy operator metrics endpoint

@@ -1,0 +1,183 @@
+{
+  "title": "Secret contracts",
+  "uid": "secret-contracts",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "source",
+        "type": "datasource",
+        "query": "prometheus"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Readiness",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "secretcontract_ready",
+          "legendFormat": "{{contract_namespace}}/{{contract}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Missing keys",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "secretcontract_missing_keys",
+          "legendFormat": "{{contract_namespace}}/{{contract}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Rotation age",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "secretcontract_rotation_age_seconds",
+          "legendFormat": "{{contract_namespace}}/{{contract}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Restarts in 1h",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(secretcontract_restarts_total[1h]))",
+          "legendFormat": "Restarts in 1h"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Failed evaluations in 1h",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(secretcontract_validation_failures_total[1h]))",
+          "legendFormat": "Failed evaluations in 1h"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Reconcile p95",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${source}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(secretcontract_reconcile_duration_seconds_bucket[5m])))",
+          "legendFormat": "Reconcile p95"
+        }
+      ]
+    }
+  ]
+}

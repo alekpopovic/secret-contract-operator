@@ -57,6 +57,7 @@ func (r *SecretContractReconciler) apply(ctx context.Context, s api.SecretContra
 		return reason
 	}
 	uid := string(obj.GetUID())
+	restarting := false
 	if restarts(s) && status.WorkloadUID == uid && status.SecretVersion != "" && status.SecretVersion != version {
 		key := s.Rotation.RestartAnnotation
 		if key == "" {
@@ -68,12 +69,16 @@ func (r *SecretContractReconciler) apply(ctx context.Context, s api.SecretContra
 		if pod.Annotations == nil {
 			pod.Annotations = map[string]string{}
 		}
+		restarting = pod.Annotations[key] != version
 		pod.Annotations[key] = version
 	}
 	if !equality.Semantic.DeepEqual(before, obj) {
 		patch := client.StrategicMergeFrom(before, client.MergeFromWithOptimisticLock{})
 		if err := r.Patch(ctx, obj, patch); err != nil {
 			return "PatchFailed"
+		}
+		if restarting {
+			restartsTotal.Inc()
 		}
 	}
 	if restarts(s) {
