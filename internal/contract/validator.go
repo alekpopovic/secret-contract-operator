@@ -64,6 +64,10 @@ func Validate(spec api.SecretContractSpec, data map[string][]byte, now time.Time
 			}
 		} else if !validFormat(rule.Format, value) {
 			add("format", "InvalidFormat")
+			continue
+		}
+		if !extraChecks(rule, value, data, now) {
+			add("checks", "AdditionalCheckFailed")
 		}
 	}
 	return result
@@ -73,6 +77,8 @@ func validFormat(format api.SecretKeyFormat, b []byte) bool {
 	switch format {
 	case "", api.SecretKeyFormatNone:
 		return true
+	case api.SecretKeyFormatConnection, api.SecretKeyFormatSSH, api.SecretKeyFormatYAML, api.SecretKeyFormatDocker:
+		return structured(format, b)
 	case api.SecretKeyFormatJSON:
 		return json.Valid(b)
 	case api.SecretKeyFormatURI:
@@ -120,4 +126,16 @@ func cachedMatch(pattern string, value []byte) (bool, error) {
 		patterns.Unlock()
 	}
 	return re.Match(value), nil
+}
+
+// ValidateSecret also verifies the Kubernetes Secret type.
+func ValidateSecret(spec api.SecretContractSpec, data map[string][]byte, kind string, now time.Time) Result {
+	result := Validate(spec, data, now)
+	if kind == "" {
+		kind = "Opaque"
+	}
+	if spec.SecretType != "" && spec.SecretType != kind {
+		result.Violations = append(result.Violations, api.SecretContractViolation{Rule: "secretType", Reason: "TypeMismatch", Message: "Unexpected Secret type"})
+	}
+	return result
 }

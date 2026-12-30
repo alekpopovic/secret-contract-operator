@@ -47,7 +47,7 @@ func check(rules []byte, input io.Reader, out io.Writer) int {
 	for key, value := range s.StringData {
 		s.Data[key] = []byte(value)
 	}
-	result := contract.Validate(c.Spec, s.Data, time.Now())
+	result := contract.ValidateSecret(c.Spec, s.Data, string(s.Type), time.Now())
 	if result.Expiring {
 		_, _ = fmt.Fprintln(out, "ExpiryApproaching")
 	}

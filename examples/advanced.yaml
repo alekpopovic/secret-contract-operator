@@ -1,0 +1,24 @@
+apiVersion: secrets.platform.io/v1alpha1
+kind: SecretContract
+metadata:
+  name: advanced
+spec:
+  secretRef: {name: service-config}
+  secretType: Opaque
+  requiredKeys:
+    - name: TLS_CERT
+      format: TLSCertificate
+      tls: {hostname: api.example.org, privateKey: TLS_KEY, verifyChain: true}
+    - name: TOKEN
+      format: JWT
+      jwt: {issuer: https://issuer.example.org, audience: service}
+    - name: DB_URL
+      format: ConnectionString
+      allowedSchemes: [postgresql]
+      allowedHosts: [db.example.org]
+    - name: OPTIONS
+      format: JSON
+      jsonSchema: '{"type":"object","required":["region"]}'
+    - {name: SETTINGS, format: YAML}
+    - {name: SSH_KEY, format: SSH}
+    - {name: REGISTRY, format: DockerConfigJSON}

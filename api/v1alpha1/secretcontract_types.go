@@ -40,16 +40,20 @@ const (
 )
 
 // SecretKeyFormat is an optional semantic format check for a Secret key value.
-// +kubebuilder:validation:Enum=None;JSON;URI;PEM;TLSCertificate;JWT
+// +kubebuilder:validation:Enum=None;JSON;URI;PEM;TLSCertificate;JWT;YAML;DockerConfigJSON;SSH;ConnectionString
 type SecretKeyFormat string
 
 const (
-	SecretKeyFormatTLS  SecretKeyFormat = "TLSCertificate"
-	SecretKeyFormatJWT  SecretKeyFormat = "JWT"
-	SecretKeyFormatNone SecretKeyFormat = "None"
-	SecretKeyFormatJSON SecretKeyFormat = "JSON"
-	SecretKeyFormatURI  SecretKeyFormat = "URI"
-	SecretKeyFormatPEM  SecretKeyFormat = "PEM"
+	SecretKeyFormatYAML       SecretKeyFormat = "YAML"
+	SecretKeyFormatDocker     SecretKeyFormat = "DockerConfigJSON"
+	SecretKeyFormatSSH        SecretKeyFormat = "SSH"
+	SecretKeyFormatConnection SecretKeyFormat = "ConnectionString"
+	SecretKeyFormatTLS        SecretKeyFormat = "TLSCertificate"
+	SecretKeyFormatJWT        SecretKeyFormat = "JWT"
+	SecretKeyFormatNone       SecretKeyFormat = "None"
+	SecretKeyFormatJSON       SecretKeyFormat = "JSON"
+	SecretKeyFormatURI        SecretKeyFormat = "URI"
+	SecretKeyFormatPEM        SecretKeyFormat = "PEM"
 )
 
 // SecretInjectionMode describes how a workload is expected to reference the Secret.
@@ -78,6 +82,9 @@ const (
 // +kubebuilder:validation:XValidation:rule="!has(self.rotation) || !has(self.rotation.restartOnChange) || !self.rotation.restartOnChange || (has(self.workloadRefs) && size(self.workloadRefs)>0)",message="restart requires workloadRefs"
 // +kubebuilder:validation:XValidation:rule="!has(self.injection) || !has(self.injection.managed) || !self.injection.managed || (self.injection.enabled && self.injection.mode in ['EnvVars','EnvFrom'] && has(self.workloadRefs) && size(self.workloadRefs)>0)",message="managed injection requires enabled EnvVars or EnvFrom and workloadRefs"
 type SecretContractSpec struct {
+	// Expected Kubernetes Secret type.
+	// +optional
+	SecretType string `json:"secretType,omitempty"`
 	// secretRef references the Kubernetes Secret that must satisfy this contract.
 	// Cross-namespace validation requires a specific administrator grant.
 	// +required
@@ -139,6 +146,18 @@ type LocalSecretReference struct {
 // +kubebuilder:validation:XValidation:rule="!has(self.minLength) || !has(self.maxLength) || self.minLength <= self.maxLength",message="minLength exceeds maxLength"
 // +kubebuilder:validation:XValidation:rule="!has(self.warnBefore) || (self.format in ['TLSCertificate','JWT'] && duration(self.warnBefore) > duration('0s'))",message="warnBefore requires a positive duration and an expiring format"
 type SecretKeyRule struct {
+	// Inline JSON Schema. Remote references are disabled.
+	// +optional
+	// +kubebuilder:validation:MaxLength=8192
+	JSONSchema string `json:"jsonSchema,omitempty"`
+	// +optional
+	AllowedSchemes []string `json:"allowedSchemes,omitempty"`
+	// +optional
+	AllowedHosts []string `json:"allowedHosts,omitempty"`
+	// +optional
+	TLS *TLSChecks `json:"tls,omitempty"`
+	// +optional
+	JWT *JWTChecks `json:"jwt,omitempty"`
 	// warnBefore requests an early warning for TLSCertificate or JWT expiration.
 	// +optional
 	WarnBefore *metav1.Duration `json:"warnBefore,omitempty"`
@@ -147,7 +166,7 @@ type SecretKeyRule struct {
 	// +required
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
-	// +kubebuilder:validation:Pattern=`^[A-Za-z_][A-Za-z0-9_.-]*$`
+	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9_.-]+$`
 	Name string `json:"name"`
 
 	// required controls whether the key must exist.
@@ -447,4 +466,20 @@ type SecretContractList struct {
 
 func init() {
 	SchemeBuilder.Register(&SecretContract{}, &SecretContractList{})
+}
+
+// TLSChecks selects certificate validation beyond checking dates.
+type TLSChecks struct {
+	Hostname    string `json:"hostname,omitempty"`
+	VerifyChain bool   `json:"verifyChain,omitempty"`
+	CAKey       string `json:"caKey,omitempty"`
+	PrivateKey  string `json:"privateKey,omitempty"`
+}
+
+// JWTChecks selects claims and an optional pinned public verification key.
+type JWTChecks struct {
+	Issuer   string `json:"issuer,omitempty"`
+	Audience string `json:"audience,omitempty"`
+	// Public PKIX PEM only. Never put signing material in a contract.
+	PublicKey string `json:"publicKey,omitempty"`
 }

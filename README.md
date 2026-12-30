@@ -117,10 +117,16 @@ CI checks Go versions, generated files, race tests, lint, Helm and Kind. Dependa
 
 ## Workload consent and hardening
 
-Before upgrading a mutating installation, annotate each workload's own metadata with `secret-contract.io/allow-mutation` listing exact comma-separated Secret names. This consent is required in addition to RBAC and both controller and contract opt-ins. Restrict access to that annotation. Remote grants always reject regex rules. Use `--disable-patterns` to reject local patterns too. Other validation outcomes remain sensitive.
+Before upgrading a mutating installation, annotate each workload's own metadata with `secret-contract.io/allow-mutation` listing exact comma-separated Secret names. This consent is required in addition to RBAC and both controller and contract opt-ins. Restrict access to that annotation. Remote grants always reject regex and JSON Schema rules. Use `--disable-patterns` to reject local patterns too. Other validation outcomes remain sensitive.
 
 [Hardened Helm settings](examples/secure-values.yaml) require cert-manager with CA injection and a trusted ClusterIssuer. Supply the API server source CIDR as observed by your CNI. Verify webhook connectivity before enabling enforcement. The ingress policy allows the metrics namespace on 8443 and the configured control plane on 9443 when enabled. Keep cluster egress to the API server available.
 
 ## Scaling
 
 The manager indexes workload and ExternalSecret references and watches metadata. ESO discovery runs at startup. If installed later, restart the manager to enable its watch. Scheduled fallback checks run with up to 10% early jitter. Expiration deadlines take precedence. The REST client uses 20 QPS and a burst of 40. A bounded cache reuses up to 256 compiled patterns. Run `bash examples/profile.sh` for CPU and heap profiles of 1,000 and 10,000 local key validations. These timings exclude Kubernetes latency.
+
+## Additional validation
+
+[Advanced contract](examples/advanced.yaml) shows secretType, exact case-insensitive URI host and scheme lists, offline JSON Schema, a single non-null YAML document, Docker auths structure, OpenSSH authorized keys or unencrypted private keys, and PostgreSQL/MySQL/Redis connection URLs. No network connectivity is tested. Only allow trusted authors to supply schemas.
+
+TLS checks support hostname, matching privateKey by key name and optional chain verification using system roots or a caKey in the same Secret. Trust in a bundled CA depends on the producer. JWT issuer and audience checks alone do not authenticate claims. Supply jwt.publicKey with a trusted PKIX public PEM for RS256, ES256 or EdDSA verification. Never store signing keys in the contract.

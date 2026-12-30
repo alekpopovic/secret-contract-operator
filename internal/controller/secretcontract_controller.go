@@ -142,7 +142,7 @@ func checkKeys(c *api.SecretContract, secret *core.Secret, exists bool) (bool, t
 		condition(c, api.SecretContractKeysValid, false, "Valid", "SecretMissing")
 		return c.Spec.Policy != nil && !ptr.Deref(c.Spec.Policy.FailIfSecretMissing, true), 0
 	}
-	result := contract.Validate(c.Spec, secret.Data, time.Now())
+	result := contract.ValidateSecret(c.Spec, secret.Data, string(secret.Type), time.Now())
 	c.Status.Violations = result.Violations
 	if result.Expiring {
 		condition(c, api.SecretContractExpiring, true, "ExpiryApproaching", "")
