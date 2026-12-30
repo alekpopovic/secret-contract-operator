@@ -1,0 +1,4 @@
+# Helm overrides. Supply the base64-encoded public CA bundle via --set-string.
+admission:
+  enabled: true
+  tlsSecret: contract-webhook-tls

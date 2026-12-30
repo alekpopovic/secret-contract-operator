@@ -36,6 +36,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
+	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	secretsv1alpha1 "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
 	"github.com/alekpopovic/secret-contract-operator/internal/controller"
@@ -199,14 +200,18 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := (&controller.SecretContractReconciler{
+	reconciler := &controller.SecretContractReconciler{
 		Client:        mgr.GetClient(),
 		AllowMutation: allowMutation,
 		Workers:       workers,
 		Grants:        grants,
 		Reader:        mgr.GetAPIReader(),
 		Recorder:      mgr.GetEventRecorder("secret-contract-operator"),
-	}).SetupWithManager(mgr); err != nil {
+	}
+	if webhookCertPath != "" {
+		mgr.GetWebhookServer().Register("/validate", &admission.Webhook{Handler: admission.HandlerFunc(reconciler.Admit)})
+	}
+	if err := reconciler.SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "secretcontract")
 		os.Exit(1)
 	}
