@@ -20,6 +20,8 @@ rules:
   - statefulsets
   verbs:
   - get
+  - list
+  - watch
 - apiGroups:
   - events.k8s.io
   resources:
@@ -33,6 +35,8 @@ rules:
   - externalsecrets
   verbs:
   - get
+  - list
+  - watch
 - apiGroups:
   - secrets.platform.io
   resources:

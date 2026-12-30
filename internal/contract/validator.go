@@ -7,6 +7,7 @@ import (
 	"encoding/pem"
 	"net/url"
 	"regexp"
+	"sync"
 	"time"
 
 	"k8s.io/utils/ptr"
@@ -50,7 +51,7 @@ func Validate(spec api.SecretContractSpec, data map[string][]byte, now time.Time
 			add("maxLength", "TooLong")
 		}
 		if rule.Pattern != "" {
-			matched, err := regexp.Match(rule.Pattern, value)
+			matched, err := cachedMatch(rule.Pattern, value)
 			if err != nil {
 				add("pattern", "InvalidPattern")
 			} else if !matched {
@@ -92,4 +93,31 @@ func validFormat(format api.SecretKeyFormat, b []byte) bool {
 		return true
 	}
 	return false
+}
+
+// The cache contains public rule expressions only. Bound the number retained
+// even under frequent edits and do not hold the lock while compiling or matching.
+var patterns = struct {
+	sync.Mutex
+	entries map[string]*regexp.Regexp
+}{entries: make(map[string]*regexp.Regexp)}
+
+func cachedMatch(pattern string, value []byte) (bool, error) {
+	patterns.Lock()
+	re := patterns.entries[pattern]
+	patterns.Unlock()
+	if re == nil {
+		var err error
+		re, err = regexp.Compile(pattern)
+		if err != nil {
+			return false, err
+		}
+		patterns.Lock()
+		if len(patterns.entries) >= 256 {
+			clear(patterns.entries)
+		}
+		patterns.entries[pattern] = re
+		patterns.Unlock()
+	}
+	return re.Match(value), nil
 }

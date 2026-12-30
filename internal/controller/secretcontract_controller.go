@@ -19,7 +19,11 @@ package controller
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"time"
+
+	apps "k8s.io/api/apps/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	core "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
@@ -105,6 +109,7 @@ func (r *SecretContractReconciler) evaluate(ctx context.Context, c *api.SecretCo
 	if remote || c.Spec.ExternalSecretRef != nil || len(c.Spec.WorkloadRefs) > 0 {
 		interval = time.Minute
 	}
+	interval -= time.Duration(rand.Int64N(int64(interval / 10)))
 	if deadline > 0 {
 		interval = min(interval, deadline)
 	}
@@ -197,9 +202,12 @@ func (r *SecretContractReconciler) publish(ctx context.Context, c *api.SecretCon
 const secretIndex = "spec.secretRef.name"
 
 func (r *SecretContractReconciler) requests(ctx context.Context, obj client.Object) []ctrl.Request {
+	return r.lookup(ctx, secretIndex, client.ObjectKeyFromObject(obj).String())
+}
+func (r *SecretContractReconciler) lookup(ctx context.Context, index, value string) []ctrl.Request {
 	var list api.SecretContractList
-	if err := r.List(ctx, &list, client.MatchingFields{secretIndex: client.ObjectKeyFromObject(obj).String()}); err != nil {
-		ctrl.LoggerFrom(ctx).Error(safeError(err), "Cannot map Secret metadata")
+	if err := r.List(ctx, &list, client.MatchingFields{index: value}); err != nil {
+		ctrl.LoggerFrom(ctx).Error(safeError(err), "Cannot map dependency metadata")
 		return nil
 	}
 	out := make([]ctrl.Request, 0, len(list.Items))
@@ -219,8 +227,39 @@ func (r *SecretContractReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}); err != nil {
 		return err
 	}
-	return ctrl.NewControllerManagedBy(mgr).
+	if err := mgr.GetFieldIndexer().IndexField(context.Background(), &api.SecretContract{}, dependencyIndex, dependencies); err != nil {
+		return err
+	}
+	b := ctrl.NewControllerManagedBy(mgr).
 		For(&api.SecretContract{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
-		WatchesMetadata(&core.Secret{}, handler.EnqueueRequestsFromMapFunc(r.requests)).
-		WithOptions(controller.Options{MaxConcurrentReconciles: r.Workers}).Named("secretcontract").Complete(r)
+		WatchesMetadata(&core.Secret{}, handler.EnqueueRequestsFromMapFunc(r.requests))
+	for kind, obj := range map[string]client.Object{"Deployment": &apps.Deployment{}, "StatefulSet": &apps.StatefulSet{}, "DaemonSet": &apps.DaemonSet{}} {
+		b.WatchesMetadata(obj, r.mapDependency(kind), builder.WithPredicates(predicate.GenerationChangedPredicate{}))
+	}
+	groupKind := schema.GroupKind{Group: "external-secrets.io", Kind: "ExternalSecret"}
+	if mapping, err := mgr.GetRESTMapper().RESTMapping(groupKind); err == nil {
+		obj := &metav1.PartialObjectMetadata{}
+		obj.SetGroupVersionKind(mapping.GroupVersionKind)
+		b.WatchesMetadata(obj, r.mapDependency(groupKind.Kind))
+	}
+	return b.WithOptions(controller.Options{MaxConcurrentReconciles: r.Workers}).Named("secretcontract").Complete(r)
+}
+
+const dependencyIndex = "contract.dependencies"
+
+func dependencies(o client.Object) []string {
+	c := o.(*api.SecretContract)
+	out := make([]string, 0, len(c.Spec.WorkloadRefs)+1)
+	for _, ref := range c.Spec.WorkloadRefs {
+		out = append(out, string(ref.Kind)+"/"+c.Namespace+"/"+ref.Name)
+	}
+	if ref := c.Spec.ExternalSecretRef; ref != nil {
+		out = append(out, "ExternalSecret/"+c.Namespace+"/"+ref.Name)
+	}
+	return out
+}
+func (r *SecretContractReconciler) mapDependency(kind string) handler.EventHandler {
+	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []ctrl.Request {
+		return r.lookup(ctx, dependencyIndex, kind+"/"+client.ObjectKeyFromObject(o).String())
+	})
 }

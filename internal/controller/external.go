@@ -14,7 +14,7 @@ import (
 const externalReady = "Ready"
 const unsupported = "UnsupportedReference"
 
-// +kubebuilder:rbac:groups=external-secrets.io,resources=externalsecrets,verbs=get
+// +kubebuilder:rbac:groups=external-secrets.io,resources=externalsecrets,verbs=get;list;watch
 
 // Restrict dynamic reads to ESO. Never copy provider-supplied diagnostics.
 func (r *SecretContractReconciler) external(ctx context.Context, c *api.SecretContract) bool {

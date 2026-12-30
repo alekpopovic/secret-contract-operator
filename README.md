@@ -120,3 +120,7 @@ CI checks Go versions, generated files, race tests, lint, Helm and Kind. Dependa
 Before upgrading a mutating installation, annotate each workload's own metadata with `secret-contract.io/allow-mutation` listing exact comma-separated Secret names. This consent is required in addition to RBAC and both controller and contract opt-ins. Restrict access to that annotation. Remote grants always reject regex rules. Use `--disable-patterns` to reject local patterns too. Other validation outcomes remain sensitive.
 
 [Hardened Helm settings](examples/secure-values.yaml) require cert-manager with CA injection and a trusted ClusterIssuer. Supply the API server source CIDR as observed by your CNI. Verify webhook connectivity before enabling enforcement. The ingress policy allows the metrics namespace on 8443 and the configured control plane on 9443 when enabled. Keep cluster egress to the API server available.
+
+## Scaling
+
+The manager indexes workload and ExternalSecret references and watches metadata. ESO discovery runs at startup. If installed later, restart the manager to enable its watch. Scheduled fallback checks run with up to 10% early jitter. Expiration deadlines take precedence. The REST client uses 20 QPS and a burst of 40. A bounded cache reuses up to 256 compiled patterns. Run `bash examples/profile.sh` for CPU and heap profiles of 1,000 and 10,000 local key validations. These timings exclude Kubernetes latency.

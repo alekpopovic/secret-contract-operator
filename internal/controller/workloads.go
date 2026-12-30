@@ -12,7 +12,7 @@ import (
 	api "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
 )
 
-// +kubebuilder:rbac:groups=apps,resources=deployments;statefulsets;daemonsets,verbs=get
+// +kubebuilder:rbac:groups=apps,resources=deployments;statefulsets;daemonsets,verbs=get;list;watch
 
 const missingResource = "NotFound"
 const configured = "Configured"
