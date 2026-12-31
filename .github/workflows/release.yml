@@ -50,7 +50,7 @@ jobs:
               --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image-$arch" .
             test "$(docker image inspect --format '{{.Architecture}}' "$image-$arch")" = "$arch"
           done
-      - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567
         with:
           version: v0.72.0
       - name: Scan each image and export CycloneDX SBOMs
