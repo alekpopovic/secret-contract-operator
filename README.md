@@ -1,4 +1,4 @@
-# Secret Contract Operator
+[![Secret Contract Operator](docs/brand/banner.png)](https://www.alekpopovic.com/secret-contract-operator/)
 
 [![Tests](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/test.yml)
 [![Kubernetes E2E](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/test-e2e.yml/badge.svg?branch=main)](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/test-e2e.yml)
@@ -10,7 +10,7 @@ Check that Kubernetes Secrets satisfy application requirements before deployment
 
 **Validation is the default.** The controller never writes Secrets. Workload patches require explicit authorization. Restrict contract authoring to trusted operators because validation outcomes can reveal information about data.
 
-[v0.1.0 downloads](https://github.com/alekpopovic/secret-contract-operator/releases/tag/v0.1.0) · [Documentation](https://www.alekpopovic.com/secret-contract-operator/) · [Get started](docs/index.md) · [Install with Helm](#install-with-helm) · [API reference](docs/api.md) · [Troubleshooting](docs/troubleshooting.md) · [Migration](docs/migration.md) · [Recovery](docs/recovery.md)
+[v0.1.0 downloads](https://github.com/alekpopovic/secret-contract-operator/releases/tag/v0.1.0) · [Documentation](https://www.alekpopovic.com/secret-contract-operator/) · [Wiki](https://github.com/alekpopovic/secret-contract-operator/wiki) · [Get started](docs/index.md) · [Install with Helm](#install-with-helm) · [API reference](docs/api.md) · [Troubleshooting](docs/troubleshooting.md) · [Migration](docs/migration.md) · [Recovery](docs/recovery.md)
 
 ## Choose a contract
 

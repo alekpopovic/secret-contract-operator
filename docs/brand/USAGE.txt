@@ -1,0 +1,23 @@
+Secret Contract Operator
+Validate Secrets before rollout and after rotation.
+
+Use mark.svg against dark backgrounds. Use mark-ink.svg on light surfaces
+and mark-white.svg for single-color printing on dark backgrounds.
+Use wordmark-dark.png on dark backgrounds and wordmark-light.png on white.
+Keep at least one quarter of the mark width clear on all sides. Minimum
+mark width is 24 px for interface use. Preserve the aspect ratio.
+
+Use banner.png for repository and Wiki headers. Use social.png for link
+previews at 1280 x 640. The stack illustration is decorative.
+
+Midnight   #010912    Page background
+Ink        #071320    Body text on white
+Mint       #79FFCF    Primary accent on midnight
+Teal       #18B4B2    Secondary accent
+Frost      #F0F9FF    Headings on midnight
+
+Use Manrope 800 for headings and 500 for body copy. Use the platform
+monospace for technical examples. See Manrope-OFL.txt for the font license.
+
+Keep the full project name in text. Describe validation as the default.
+Workload changes require opt-in. Never include Secret values in examples.

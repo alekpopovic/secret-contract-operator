@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Secret Contract Operator">
+  <path fill="#ffffff" d="m4 42 28 14 28-14v7L32 63 4 49z"/>
+  <path fill="#ffffff" d="m4 31 28 14 28-14v7L32 52 4 38z"/>
+  <path fill="#ffffff" fill-rule="evenodd" d="M30 2q2-1 4 0l24 12q2 1 2 3v7q0 2-2 3L34 39q-2 1-4 0L6 27q-2-1-2-3v-7q0-2 2-3zM17 20l12 9 19-15-6-3-13 10-6-4z"/>
+</svg>
