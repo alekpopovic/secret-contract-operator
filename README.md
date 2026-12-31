@@ -125,7 +125,7 @@ To enable admission, provision a TLS Secret with SAN contracts-webhook.apps.svc 
 
 With at least two replicas, the default PodDisruptionBudget keeps one available during voluntary disruption. The scheduler prefers different hosts. See [three replicas with zone spreading](examples/ha-values.yaml) for node selection and tolerations. Optional `priorityClassName` must already exist. A custom `affinity` overrides the preferred separation. Hard scheduling constraints can prevent rollout. Check `kubectl -n apps get pdb,pods` after installation.
 
-[OpenShift settings](examples/openshift-values.yaml) request a serving certificate from the [Service CA](https://docs.redhat.com/en/documentation/openshift_container_platform/4.2/html/authentication/configuring-certificates) and use a dedicated injected CA ConfigMap for the ServiceMonitor. Use fresh object names. The platform manages the serving Secret, and its CA injector controls the entire ConfigMap. The chart leaves the non-root UID to the platform. Confirm the monitoring stack permits the ServiceMonitor and its token configuration. Validate SCC admission and HTTPS scraping in the target OpenShift environment.
+[OpenShift settings](examples/openshift-values.yaml) request a serving certificate from the [Service CA](https://docs.redhat.com/en/documentation/openshift_container_platform/4.2/html/authentication/configuring-certificates) and use a dedicated injected CA ConfigMap for the ServiceMonitor. Use fresh object names. The platform manages the serving Secret, and its CA injector controls the entire ConfigMap. The chart leaves the non-root UID to the platform. Configure `metrics.bearerSecret` and `metrics.bearerKey` to reference a separately managed scraper credential in the same namespace. Grant it only GET on `/metrics`. Validate SCC admission and HTTPS scraping in the target OpenShift environment.
 
 ## GitOps and secret stores
 
@@ -148,7 +148,7 @@ Run `bash examples/integration.sh` or dispatch the Integration workflow to test 
 
 CI checks Go versions, generated files, race tests, lint, Helm and Kind. Dependabot tracks modules, container dependencies and workflow actions. The [release workflow](.github/workflows/release.yml) runs on semantic version tags, checks for fixable high and critical vulnerabilities and publishes a signed Linux amd64/arm64 GHCR image index, signed [Helm OCI chart](https://helm.sh/docs/topics/registries/) and per-platform CycloneDX SBOMs. A branch push does not publish a release.
 
-For a published release, set `VERSION` to the chart version without the leading v. Verify signatures and checksums as described in [Contributing](CONTRIBUTING.md) first.
+For a published release, set `VERSION` to the chart version without the leading v. Follow the [distribution guide](docs/distribution.md) to verify the signed checksums, image index and chart. GitHub release downloads include both Linux image archives. For a private mirror use the [offline settings](examples/disconnected-values.yaml) and set `image.digest` to the verified destination digest. It takes precedence over `image.tag`.
 
 ```sh
 helm upgrade --install contracts oci://ghcr.io/alekpopovic/charts/secret-contract-operator \
@@ -211,6 +211,6 @@ JWT rules support `subject`, `requireIssuedAt`, `requireNotBefore` and non-null 
 
 ### Failover and outage tests
 
-`bash examples/resilience.sh` creates a private three-node Kind cluster. It evicts the leader through a selector-scoped node drain, checks the disruption budget, changes the rotation metadata and verifies the new Lease holder and pod template. It pauses the disposable control plane for 20 seconds and verifies recovery. The final loop checks each rollout for 120 seconds by default. Use `SOAK_SECONDS=3600` for an hour or choose a duration in the Integration workflow. Never point the helper at an existing application cluster.
+`bash examples/resilience.sh` creates a private three-node Kind cluster. It upgrades an existing alpha installation from a pinned revision, checks beta reads and rolls back with the same contract UID. It then evicts the leader through a selector-scoped node drain, checks the disruption budget, changes the rotation metadata and verifies the new Lease holder and pod template. It pauses the disposable control plane for 20 seconds and verifies recovery. The final loop checks each rollout for 120 seconds by default. Use `SOAK_SECONDS=3600` for an hour or choose a duration in the Integration workflow. Never point the helper at an existing application cluster.
 
 After installing the OpenShift configuration in a dedicated test project, set `OPENSHIFT_CONTEXT`, `TEST_NAMESPACE` and `RELEASE` and run `bash hack/check-openshift.sh`. It inspects assigned UIDs, SCC, service CA injection and ServiceMonitor settings without reading Secret contents. Verify live target health separately in user workload monitoring.

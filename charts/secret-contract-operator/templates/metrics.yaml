@@ -31,7 +31,15 @@ spec:
   endpoints:
     - port: https
       scheme: https
+      {{- if or .Values.metrics.openShiftServiceCA .Values.metrics.bearerSecret }}
+      authorization:
+        type: Bearer
+        credentials:
+          name: {{ required "metrics.bearerSecret required for OpenShift monitoring" .Values.metrics.bearerSecret | quote }}
+          key: {{ .Values.metrics.bearerKey | quote }}
+      {{- else }}
       bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+      {{- end }}
       tlsConfig:
         serverName: {{ .Release.Name }}-metrics.{{ .Release.Namespace }}.svc
         ca:

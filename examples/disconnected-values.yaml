@@ -1,0 +1,5 @@
+# Replace with the approved internal mirror and immutable digest.
+image:
+  repository: registry.example.org/platform/secret-contract-operator
+  pullPolicy: IfNotPresent
+# Pass image.digest through --set-string at installation.

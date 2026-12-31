@@ -2,6 +2,9 @@
 metrics:
   enabled: true
   serviceMonitor: true
+  # A separately managed scraper credential with GET on /metrics.
+  bearerSecret: contracts-scraper
+  bearerKey: token
   openShiftServiceCA: true
   tlsSecret: contracts-metrics-serving
   caConfigMap: contracts-service-ca

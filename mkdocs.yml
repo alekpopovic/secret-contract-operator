@@ -15,6 +15,8 @@ nav:
   - Architecture: architecture.md
   - API: api.md
   - API compatibility: compatibility.md
+  - Distribution: distribution.md
+  - Release notes: release.md
   - Operations:
       - Troubleshooting: troubleshooting.md
       - Upgrades: migration.md

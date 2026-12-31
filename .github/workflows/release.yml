@@ -45,7 +45,9 @@ jobs:
           bash hack/check-chart.sh
           helm package charts/secret-contract-operator --version "${GITHUB_REF_NAME#v}" --app-version "$GITHUB_REF_NAME"
           for arch in amd64 arm64; do
-            docker buildx build --platform "linux/$arch" --load --provenance=false -t "$image-$arch" .
+            docker buildx build --platform "linux/$arch" --load --provenance=false \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image-$arch" .
             test "$(docker image inspect --format '{{.Architecture}}' "$image-$arch")" = "$arch"
           done
       - uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514
@@ -72,7 +74,10 @@ jobs:
           [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
           ref="${IMAGE%:*}@$digest"
           docker buildx imagetools inspect "$ref" --raw | jq -e '([.manifests[].platform.architecture]|sort) == ["amd64","arm64"]'
+          identity="https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/tags/$GITHUB_REF_NAME"
+          issuer="https://token.actions.githubusercontent.com"
           cosign sign --yes "$ref"
+          cosign verify --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "$ref"
           echo "$ref" > image.txt
           charts="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
           helm push ./*.tgz "oci://$charts" 2>&1 | tee chart-push.txt
@@ -80,6 +85,16 @@ jobs:
           [[ $chart_digest =~ ^sha256:[a-f0-9]{64}$ ]]
           chart_ref="$charts/secret-contract-operator@$chart_digest"
           cosign sign --yes "$chart_ref"
+          cosign verify --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "$chart_ref"
           echo "$chart_ref" > chart.txt
-          sha256sum ./*.tgz image.txt chart.txt sbom-*.cdx.json > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes ./*.tgz sbom-*.cdx.json image.txt chart.txt SHA256SUMS
+          mkdir -p "$RUNNER_TEMP/helm-pull"
+          helm pull "oci://$charts/secret-contract-operator" --version "${GITHUB_REF_NAME#v}" --destination "$RUNNER_TEMP/helm-pull"
+          cmp ./*.tgz "$RUNNER_TEMP/helm-pull"/*.tgz
+          for arch in amd64 arm64; do
+            docker save "$IMAGE-$arch" | gzip -n > "manager-linux-$arch.tar.gz"
+          done
+          sha256sum ./*.tgz image.txt chart.txt sbom-*.cdx.json manager-linux-*.tar.gz > SHA256SUMS
+          cosign sign-blob --yes --bundle checksums.sigstore.json SHA256SUMS
+          cosign verify-blob --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" --bundle checksums.sigstore.json SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --notes-file docs/release.md \
+            ./*.tgz sbom-*.cdx.json manager-linux-*.tar.gz image.txt chart.txt SHA256SUMS checksums.sigstore.json

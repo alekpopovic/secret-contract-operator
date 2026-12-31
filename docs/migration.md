@@ -1,6 +1,6 @@
 # Upgrade and migration
 
-These instructions cover the unreleased v1alpha1 changes. Test on a disposable cluster with the same admission, RBAC and monitoring policies as the target environment.
+These instructions cover upgrades to v0.1.0 from an earlier v1alpha1 checkout. Test on a disposable cluster with the same admission, RBAC and monitoring policies as the target environment.
 
 ## Before changing the cluster
 
@@ -45,3 +45,5 @@ Avoid carrying old defaults forward with `--reuse-values` when the chart schema 
 * Confirm that validation-only workloads have unchanged pod templates. Check that any opted-in workloads have a valid baseline before testing a rotation in staging.
 * A shared template replaces inline key rules, and a policy reference replaces inline policy. Keep one source for each. Go clients should use `ValidationPolicy` for inline policy. The new resource named `SecretContractPolicy` has its own metadata and spec.
 * If the release must be reverted, check the installed schema against the previous controller first. Follow the [rollback procedure](recovery.md). Helm rollback leaves CRDs and external workload patches in place.
+
+When upgrading from Helm-managed CRDs, server-side apply may report ownership of `spec.versions` by Helm. Inspect the current manager, version list, stored versions and diff for each CRD. Determine who should own CRD upgrades before migrating ownership. The disposable upgrade test explicitly takes over this field in its own cluster. An existing installation needs its own reviewed ownership decision.

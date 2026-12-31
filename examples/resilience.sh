@@ -10,4 +10,5 @@ trap 'kind delete cluster --name "$KIND_CLUSTER"; rm -rf "$tmpdir"' EXIT
 image=example.com/secret-contract-operator:beta
 make docker-build IMG="$image"
 kind load docker-image "$image" --name "$KIND_CLUSTER"
+bash hack/upgrade.sh
 bash hack/resilience.sh

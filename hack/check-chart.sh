@@ -26,3 +26,10 @@ done
 scoped=$(helm template contracts "$chart" --set allowWorkloadMutation=true -f examples/secure-values.yaml)
 grep -q 'resourceNames:' <<<"$scoped"
 grep -q -- '--require-signed-jwt' <<<"$scoped"
+grep -q 'authorization:' <<<"$ocp"
+if grep -q 'bearerTokenFile:' <<<"$ocp"; then exit 1; fi
+digest=sha256:$(printf '%064d' 0)
+pinned=$(helm template contracts "$chart" -f examples/disconnected-values.yaml --set image.tag=ignored --set-string image.digest="$digest")
+grep -Fq "registry.example.org/platform/secret-contract-operator@$digest" <<<"$pinned"
+if helm template contracts "$chart" -f examples/openshift-values.yaml --set metrics.bearerSecret="" >/dev/null 2>&1; then exit 1; fi
+if helm template contracts "$chart" --set image.digest=incorrect >/dev/null 2>&1; then exit 1; fi
