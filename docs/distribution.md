@@ -19,6 +19,18 @@ The full check requires read access to both GHCR packages. When only GitHub rele
 (cd bin/release && bash ../../hack/verify-release.sh "$tag" --assets-only)
 ```
 
+## Public Helm repository
+
+The [Helm index](https://www.alekpopovic.com/secret-contract-operator/charts/index.yaml) serves the same packaged chart as the GitHub release. To verify only the chart, download `SHA256SUMS` and `checksums.sigstore.json` from the corresponding release alongside it.
+
+```sh
+helm repo add secret-contract https://www.alekpopovic.com/secret-contract-operator/charts/
+helm pull secret-contract/secret-contract-operator --version 0.1.0 --destination bin/release
+(cd bin/release && bash ../../hack/verify-release.sh v0.1.0 --chart-only)
+```
+
+The operator image requires GHCR pull access or a private mirror of the verified archive. Check access from the cluster before installation.
+
 ## Private registry
 
 Transfer the verified files via the approved channel. Keep the authenticated checksum list protected and check the hashes again at the destination. Choose the archive for the target nodes. For mixed architectures mirror both images as a multi-platform index, or mirror the verified original index using your registry tooling.

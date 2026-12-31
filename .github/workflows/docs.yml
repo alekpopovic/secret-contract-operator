@@ -22,6 +22,17 @@ jobs:
           python3 hack/check-alerts.py
           git diff --exit-code -- docs/api.md
           mkdocs build --strict
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          version: v3.15.3
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+      - name: Build Helm index from signed release downloads
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash hack/index-charts.sh
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         with:

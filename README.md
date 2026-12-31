@@ -9,7 +9,7 @@ Check that Kubernetes Secrets satisfy application requirements before deployment
 
 **Validation is the default.** The controller never writes Secrets. Workload patches require explicit authorization. Restrict contract authoring to trusted operators because validation outcomes can reveal information about data.
 
-[Get started](docs/index.md) · [Install with Helm](#install-with-helm) · [API reference](docs/api.md) · [Troubleshooting](docs/troubleshooting.md) · [Migration](docs/migration.md) · [Recovery](docs/recovery.md)
+[v0.1.0 downloads](https://github.com/alekpopovic/secret-contract-operator/releases/tag/v0.1.0) · [Documentation](https://www.alekpopovic.com/secret-contract-operator/) · [Get started](docs/index.md) · [Install with Helm](#install-with-helm) · [API reference](docs/api.md) · [Troubleshooting](docs/troubleshooting.md) · [Migration](docs/migration.md) · [Recovery](docs/recovery.md)
 
 ## Choose a contract
 
@@ -108,7 +108,14 @@ Supply `--webhook-cert-path` with a directory containing tls.crt and tls.key to 
 
 ## Install with Helm
 
-Build and push an image to a registry you control, or load the image into Kind. From the repository root run
+For v0.1.0, [verify the release files](docs/distribution.md) and confirm cluster access to the image registry. With the downloaded chart and access to the default GHCR image, install in an isolated namespace.
+
+```sh
+helm upgrade --install contracts bin/release/secret-contract-operator-0.1.0.tgz \
+  -n apps --create-namespace --wait
+```
+
+To build from source, push an image to a registry you control or load the image into Kind. From the repository root run
 
 ```sh
 export IMG=registry.example.org/team/secret-contract-operator:dev
@@ -117,7 +124,7 @@ helm upgrade --install contracts charts/secret-contract-operator \
   -n apps --create-namespace --set image.repository="${IMG%:*}" --set image.tag="${IMG##*:}"
 ```
 
-The chart installs four CRDs, two replicas with leader election and namespace-scoped roles. On upgrades apply config/crd/bases separately first. The development tag is a placeholder until an image is published. Set namespaced=false for cluster-wide validation. allowWorkloadMutation grants patch access only in the release namespace. remoteGrants accepts a list of exact read grants. See [reusable rule sets](examples/helm-values.yaml).
+The chart installs four CRDs, two replicas with leader election and namespace-scoped roles. On upgrades apply config/crd/bases separately first. The chart defaults to the matching release image. Override the repository and tag for local builds. Set namespaced=false for cluster-wide validation. allowWorkloadMutation grants patch access only in the release namespace. remoteGrants accepts a list of exact read grants. See [reusable rule sets](examples/helm-values.yaml).
 
 To enable admission, provision a TLS Secret with SAN contracts-webhook.apps.svc and add `-f examples/admission.yaml --set-string admission.caBundle="$(base64 -w0 ca.crt)"`. Enable metrics.enabled and metrics.serviceMonitor with metrics.tlsSecret and metrics.caConfigMap for verified HTTPS scraping. Grant the scraper GET on /metrics. The certificate SAN must match contracts-metrics.apps.svc. Adjust both names for your release and namespace.
 
@@ -148,9 +155,10 @@ Run `bash examples/integration.sh` or dispatch the Integration workflow to test 
 
 CI checks Go versions, generated files, race tests, lint, Helm and Kind. Dependabot tracks modules, container dependencies and workflow actions. The [release workflow](.github/workflows/release.yml) runs on semantic version tags, checks for fixable high and critical vulnerabilities and publishes a signed Linux amd64/arm64 GHCR image index, signed [Helm OCI chart](https://helm.sh/docs/topics/registries/) and per-platform CycloneDX SBOMs. A branch push does not publish a release.
 
-For a published release, set `VERSION` to the chart version without the leading v. Follow the [distribution guide](docs/distribution.md) to verify the signed checksums, image index and chart. GitHub release downloads include both Linux image archives. For a private mirror use the [offline settings](examples/disconnected-values.yaml) and set `image.digest` to the verified destination digest. It takes precedence over `image.tag`.
+For an OCI install with access to both GHCR packages, set `VERSION` to the chart version without the leading v. Follow the [distribution guide](docs/distribution.md) to verify the signed checksums, image index and chart. GitHub release downloads include both Linux image archives. For a private mirror use the [offline settings](examples/disconnected-values.yaml) and set `image.digest` to the verified destination digest. It takes precedence over `image.tag`.
 
 ```sh
+VERSION=0.1.0
 helm upgrade --install contracts oci://ghcr.io/alekpopovic/charts/secret-contract-operator \
   --version "${VERSION:?set a published chart version}" -n apps --create-namespace
 ```
@@ -197,7 +205,7 @@ Set `--kube-api-qps` (1–500) and `--kube-api-burst` (1–1000) for each manage
 
 Enable `--watch-shared-rules` with the additional generated rule-watch permissions, or set Helm `watchSharedRules=true`. This adds indexed metadata watches for local templates and policies, plus cluster templates for cluster-wide installations. Scheduled rechecks still run. Keep the option off when the operator should only read individually authorized rules.
 
-For a single-manager benchmark install a fresh Helm release named `load` in namespace `load` with the scaling file and a local image. In an isolated Kind context matching `kind-$KIND_CLUSTER` with a name starting `sco-ha-`, run `python3 hack/convergence.py`. It creates 10,000 contracts for one empty Secret, then invalidates and restores its rotation timestamp. Increase `ROTATION_CYCLES` for a soak test. The harness records transition percentiles and samples the kubelet CPU and memory summary when available. Only run it in a disposable cluster.
+See the [10,000-contract measurements](docs/benchmarks.md) for observed p95, p99 and resource usage. For a single-manager benchmark install a fresh Helm release named `load` in namespace `load` with the scaling file and a local image. In an isolated Kind context matching `kind-$KIND_CLUSTER` with a name starting `sco-ha-`, run `python3 hack/convergence.py`. It creates 10,000 contracts for one empty Secret, then invalidates and restores its rotation timestamp. Increase `ROTATION_CYCLES` for a soak test. The harness records transition percentiles and samples the kubelet CPU and memory summary when available. Only run it in a disposable cluster.
 
 ### Lifetime and dependent rules
 

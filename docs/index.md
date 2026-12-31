@@ -28,6 +28,9 @@ When the producer has not created the Secret, expect `SecretExists=False` and `R
 
 | Goal | Guide |
 | --- | --- |
+| Verify v0.1.0 downloads or use an offline registry | [Distribution](distribution.md) |
+| Review the tested versions | [Compatibility](compatibility.md) |
+| Estimate the impact of a high-fan-out rotation | [Capacity test](benchmarks.md) |
 | Install with scoped permissions and two replicas | [Helm installation](https://github.com/alekpopovic/secret-contract-operator#install-with-helm) |
 | Understand validation and rollout behavior | [Architecture](architecture.md) |
 | Look up fields, limits and defaults | [Generated API reference](api.md) |

@@ -24,7 +24,7 @@ Follow the [distribution guide](docs/distribution.md) to verify release download
 
 ### Artifact Hub registration
 
-After publishing a public version, a maintainer can add the Helm repository `oci://ghcr.io/alekpopovic/charts/secret-contract-operator` to Artifact Hub. The chart includes source, license and security links. For publisher verification, use the repository ID assigned by Artifact Hub and follow the [OCI metadata instructions](https://artifacthub.io/docs/topics/repositories/helm-charts/). Keep registration separate from the release workflow.
+After deploying documentation, verify that [the public index](https://www.alekpopovic.com/secret-contract-operator/charts/index.yaml) and its chart download work without registry credentials. A maintainer can register the Helm repository `https://www.alekpopovic.com/secret-contract-operator/charts/` on Artifact Hub. For an independently public GHCR package, the OCI repository is `oci://ghcr.io/alekpopovic/charts/secret-contract-operator`. The chart includes source, license and security links. For publisher verification, use the repository ID assigned by Artifact Hub and follow the [metadata instructions for the selected repository type](https://artifacthub.io/docs/topics/repositories/helm-charts/). Keep registration separate from the release workflow.
 
 ## Documentation
 
@@ -40,4 +40,4 @@ python3 -m http.server --bind 127.0.0.1 --directory bin/docs-site 8000
 
 Visit [the local site](http://127.0.0.1:8000/). Edit field descriptions in the API types, run `make generate docs` and commit both the generated CRDs and `docs/api.md`. Keep the site free of credentials, Secret payloads and cluster-specific records.
 
-To publish, use GitHub Actions as the [Pages source](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) and dispatch the Documentation workflow on main. Only the manual deployment job receives Pages write permission.
+To publish, use GitHub Actions as the [Pages source](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) and dispatch the Documentation workflow on main after publishing the release. The build runs `bash hack/index-charts.sh` to verify stable chart downloads against their signed checksums and create a Helm repository under `charts/`. Only the manual deployment job receives Pages write permission.

@@ -1,16 +1,16 @@
 # Roadmap
 
-The API is v1alpha1. These are proposed milestones, with no committed release date.
+The [first release](docs/release.md) serves v1beta1 and v1alpha1 with alpha storage. See the [compatibility policy](docs/compatibility.md) and [capacity measurements](docs/benchmarks.md).
 
-## Release qualification
+## Distribution and operations
 
-- Repeat the integration suite against supported distribution policies and a multi-node cluster. Exercise a node drain with the disruption budget active.
-- Test the OpenShift Service CA, restricted SCC and user workload monitoring together. Verify certificate renewal without losing scrape coverage.
-- Measure single-controller convergence for 10,000 contracts, memory under sustained rotation and tail latency under API throttling. Publish methodology and limits.
-- Verify a maintainer-approved release end to end, including signed digests, the Helm OCI install and Artifact Hub indexing.
+- Qualify Service CA injection, certificate renewal, restricted SCC and HTTPS scraping together on a dedicated OpenShift test cluster.
+- Register the public chart repository on Artifact Hub and verify publisher ownership and indexing.
+- Repeat the single-manager capacity test over longer rotation cycles with API throttling, more distinct Secrets and representative schema and certificate rules. Measure steady-state memory and queue recovery.
+- Test native arm64 workloads and additional Kubernetes releases as clusters become available.
 
 ## API stability
 
 - Gather feedback on template scope, admission failure modes and migration from inline policy.
-- Define compatibility guarantees, deprecation windows and conversion tests before promoting the API.
+- Exercise upgrades from the first tagged version before the next minor release. Review conversion, storage migration and rollback plans before changing storage versions.
 - Keep secret synchronization, credential issuance and provider-specific rotation outside the controller.

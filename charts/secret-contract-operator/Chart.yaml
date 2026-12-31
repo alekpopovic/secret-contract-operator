@@ -2,13 +2,14 @@ apiVersion: v2
 name: secret-contract-operator
 description: Validate application requirements for Kubernetes Secrets
 type: application
-version: 0.1.0-dev
-appVersion: dev
+version: 0.1.0
+appVersion: v0.1.0
 home: https://github.com/alekpopovic/secret-contract-operator
 sources:
   - https://github.com/alekpopovic/secret-contract-operator
 keywords: [kubernetes, secrets, validation, operator]
 annotations:
+  org.opencontainers.image.source: https://github.com/alekpopovic/secret-contract-operator
   artifacthub.io/license: Apache-2.0
   artifacthub.io/links: |
     - name: Source code
