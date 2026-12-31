@@ -3,6 +3,7 @@
 [![Tests](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/test.yml)
 [![Kubernetes E2E](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/test-e2e.yml/badge.svg?branch=main)](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/test-e2e.yml)
 [![Lint](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/lint.yml)
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/secret-contract-operator)](https://artifacthub.io/packages/search?repo=secret-contract-operator)
 [![Documentation](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/docs.yml)
 
 Check that Kubernetes Secrets satisfy application requirements before deployment and after rotation. Define a `SecretContract` and use its `Ready` condition in GitOps, monitoring or a rollout check. External Secrets Operator, CSI synchronization or another producer continues to manage the Secret.

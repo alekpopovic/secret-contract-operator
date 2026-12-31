@@ -24,7 +24,11 @@ Follow the [distribution guide](docs/distribution.md) to verify release download
 
 ### Artifact Hub registration
 
-After deploying documentation, verify that [the public index](https://www.alekpopovic.com/secret-contract-operator/charts/index.yaml) and its chart download work without registry credentials. A maintainer can register the Helm repository `https://www.alekpopovic.com/secret-contract-operator/charts/` on Artifact Hub. For an independently public GHCR package, the OCI repository is `oci://ghcr.io/alekpopovic/charts/secret-contract-operator`. The chart includes source, license and security links. For publisher verification, use the repository ID assigned by Artifact Hub and follow the [metadata instructions for the selected repository type](https://artifacthub.io/docs/topics/repositories/helm-charts/). Keep registration separate from the release workflow.
+[Artifact Hub](https://artifacthub.io/packages/search?repo=secret-contract-operator) tracks the Helm OCI repository `oci://ghcr.io/alekpopovic/charts/secret-contract-operator`. Keep the registration on this URL. The [Pages index](https://www.alekpopovic.com/secret-contract-operator/charts/index.yaml) distributes the same chart separately.
+
+The [metadata workflow](.github/workflows/artifacthub.yml) publishes [artifacthub-repo.yml](artifacthub-repo.yml) under the reserved `artifacthub.io` tag and compares the downloaded file with the committed copy. It runs on changes to the file or workflow on main. Dispatch it on main to restore the metadata without rebuilding a release. Only change `repositoryID` after matching the public ID and OCI URL in the Artifact Hub control panel.
+
+After the next indexing cycle, check the [repository record](https://artifacthub.io/api/v1/repositories/search?name=secret-contract-operator) for `verified_publisher` and confirm that the published chart version appears in search. See [Artifact Hub's Helm instructions](https://artifacthub.io/docs/topics/repositories/helm-charts/#oci-support).
 
 ## Documentation
 

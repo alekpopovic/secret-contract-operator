@@ -5,7 +5,7 @@ The [first release](docs/release.md) serves v1beta1 and v1alpha1 with alpha stor
 ## Distribution and operations
 
 - Qualify Service CA injection, certificate renewal, restricted SCC and HTTPS scraping together on a dedicated OpenShift test cluster.
-- Register the public chart repository on Artifact Hub and verify publisher ownership and indexing.
+- Check Artifact Hub indexing and publisher verification after each chart release.
 - Repeat the single-manager capacity test over longer rotation cycles with API throttling, more distinct Secrets and representative schema and certificate rules. Measure steady-state memory and queue recovery.
 - Test native arm64 workloads and additional Kubernetes releases as clusters become available.
 
