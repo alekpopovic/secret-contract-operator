@@ -36,6 +36,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
@@ -81,25 +82,23 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	}
 	if allowed && !r.resolve(ctx, c) {
 		condition(c, api.SecretContractReady, false, "Satisfied", "RulesUnavailable")
-		observe(c, false, 0)
-		return ctrl.Result{RequeueAfter: time.Minute}, r.publish(ctx, c, old)
+		return r.finish(ctx, c, old, time.Minute, observation{})
 	}
 	if !allowed || !r.permittedRules(c) {
 		condition(c, api.SecretContractReady, false, "Satisfied", "ReferenceDenied")
-		observe(c, false, 0)
-		var retry ctrl.Result
+		retry := 10 * time.Minute
 		if allowed && c.Spec.TemplateRef != nil {
 			// Templates are polled. A corrected rule must unblock an unchanged contract.
-			retry.RequeueAfter = time.Minute
+			retry = time.Minute
 		}
-		return retry, r.publish(ctx, c, old)
+		return r.finish(ctx, c, old, retry, observation{})
 	}
 	secret := &core.Secret{}
 	err := r.Reader.Get(ctx, key, secret)
 	if err != nil && !apierrors.IsNotFound(err) {
 		condition(c, api.SecretContractReady, false, "Satisfied", "ReadFailed")
-		observe(c, false, 0)
-		return ctrl.Result{}, errors.Join(errors.New("secret read failed"), r.publish(ctx, c, old))
+		_, writeErr := r.finish(ctx, c, old, 0, observation{})
+		return ctrl.Result{}, errors.Join(errors.New("secret read failed"), writeErr)
 	}
 	c.Status.WorkloadStatuses = nil
 	return r.evaluate(ctx, c, old, secret, err == nil, key.Namespace != c.Namespace)
@@ -116,7 +115,8 @@ func (r *SecretContractReconciler) secretKey(c *api.SecretContract) (client.Obje
 }
 
 func (r *SecretContractReconciler) evaluate(ctx context.Context, c *api.SecretContract, old *api.SecretContractStatus, secret *core.Secret, exists, remote bool) (ctrl.Result, error) {
-	ready, deadline := checkKeys(c, secret, exists)
+	var metrics observation
+	ready, deadline := checkKeys(c, secret, exists, &metrics)
 	interval := 10 * time.Minute
 	if remote || c.Spec.TemplateRef != nil || c.Spec.PolicyRef != nil || c.Spec.ExternalSecretRef != nil || len(c.Spec.WorkloadRefs) > 0 {
 		interval = time.Minute
@@ -137,30 +137,27 @@ func (r *SecretContractReconciler) evaluate(ctx context.Context, c *api.SecretCo
 	}
 	ready = r.workloads(ctx, c, old, version) && ready
 	condition(c, api.SecretContractReady, ready, "Satisfied", "Unsatisfied")
-	observe(c, ready, next)
+	metrics.rotationLeft = next
 	ctrl.LoggerFrom(ctx).V(1).Info("Evaluated contract", "ready", ready, "violations", len(c.Status.Violations))
-	err := r.publish(ctx, c, old)
+	out, err := r.finish(ctx, c, old, interval, metrics)
 	for _, w := range c.Status.WorkloadStatuses {
 		if w.Reason == "PatchConflict" || w.Reason == "PatchRetry" {
 			return ctrl.Result{}, errors.Join(err, errors.New("retry workload update"))
 		}
 	}
-	return ctrl.Result{RequeueAfter: interval}, err
+	return out, err
 }
 
-func checkKeys(c *api.SecretContract, secret *core.Secret, exists bool) (bool, time.Duration) {
+func checkKeys(c *api.SecretContract, secret *core.Secret, exists bool, metrics *observation) (bool, time.Duration) {
 	condition(c, api.SecretContractSecretExists, exists, "Found", "SecretMissing")
 	if !exists {
-		certificate.DeleteLabelValues(c.Namespace, c.Name)
-		tokenExpiry.DeleteLabelValues(c.Namespace, c.Name)
 		condition(c, api.SecretContractKeysValid, false, "Valid", "SecretMissing")
 		return c.Spec.Policy != nil && !ptr.Deref(c.Spec.Policy.FailIfSecretMissing, true), 0
 	}
 	start := time.Now()
 	result := contract.ValidateSecret(c.Spec, secret.Data, string(secret.Type), time.Now())
 	validationDuration.Observe(time.Since(start).Seconds())
-	reportExpiry(c, result.CertificateExpiry, certificate)
-	reportExpiry(c, result.TokenExpiry, tokenExpiry)
+	metrics.cert, metrics.token = result.CertificateExpiry, result.TokenExpiry
 	c.Status.Violations = result.Violations
 	if result.Expiring {
 		condition(c, api.SecretContractExpiring, true, "ExpiryApproaching", "")
@@ -183,6 +180,23 @@ func condition(c *api.SecretContract, kind api.SecretContractConditionType, ok b
 	meta.SetStatusCondition(&c.Status.Conditions, metav1.Condition{Type: string(kind), Status: state, Reason: reason, Message: reason, ObservedGeneration: c.Generation})
 }
 
+// Publish metrics only after the API has accepted the status, or it already matches.
+// A conflict requires a fresh reconciliation, never a replay of stale status.
+func (r *SecretContractReconciler) finish(ctx context.Context, c *api.SecretContract, old *api.SecretContractStatus, after time.Duration, sample observation) (ctrl.Result, error) {
+	err := r.publish(ctx, c, old)
+	switch {
+	case apierrors.IsConflict(err):
+		return ctrl.Result{RequeueAfter: time.Second + time.Duration(rand.Int64N(int64(time.Second)))}, nil
+	case apierrors.IsNotFound(err):
+		forget(client.ObjectKeyFromObject(c))
+		return ctrl.Result{}, nil
+	case err != nil:
+		return ctrl.Result{}, safeError(err)
+	}
+	sample.observe(c)
+	return ctrl.Result{RequeueAfter: after}, nil
+}
+
 func (r *SecretContractReconciler) publish(ctx context.Context, c *api.SecretContract, old *api.SecretContractStatus) error {
 	for i := range c.Status.Conditions {
 		next := &c.Status.Conditions[i]
@@ -201,7 +215,7 @@ func (r *SecretContractReconciler) publish(ctx context.Context, c *api.SecretCon
 	}
 	c.Status.LastCheckedTime = &now
 	if err := r.Status().Update(ctx, c); err != nil {
-		return safeError(err)
+		return err
 	}
 	if r.Recorder != nil && meta.IsStatusConditionTrue(c.Status.Conditions, string(api.SecretContractExpiring)) && !meta.IsStatusConditionTrue(old.Conditions, string(api.SecretContractExpiring)) {
 		r.Recorder.Eventf(c, nil, core.EventTypeWarning, "ExpiryApproaching", "Validate", "A certificate or token is approaching expiration")
@@ -252,7 +266,7 @@ func (r *SecretContractReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		For(&api.SecretContract{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		WatchesMetadata(&core.Secret{}, handler.EnqueueRequestsFromMapFunc(r.requests))
 	for kind, obj := range map[string]client.Object{"Deployment": &apps.Deployment{}, "StatefulSet": &apps.StatefulSet{}, "DaemonSet": &apps.DaemonSet{}} {
-		b.WatchesMetadata(obj, r.mapDependency(kind), builder.WithPredicates(predicate.GenerationChangedPredicate{}))
+		b.WatchesMetadata(obj, r.mapDependency(kind), builder.WithPredicates(predicate.Funcs{UpdateFunc: workloadChanged}))
 	}
 	groupKind := schema.GroupKind{Group: "external-secrets.io", Kind: "ExternalSecret"}
 	if mapping, err := mgr.GetRESTMapper().RESTMapping(groupKind); err == nil {
@@ -280,4 +294,10 @@ func (r *SecretContractReconciler) mapDependency(kind string) handler.EventHandl
 	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []ctrl.Request {
 		return r.lookup(ctx, dependencyIndex, kind+"/"+client.ObjectKeyFromObject(o).String())
 	})
+}
+
+func workloadChanged(e event.UpdateEvent) bool {
+	return e.ObjectOld.GetGeneration() != e.ObjectNew.GetGeneration() ||
+		e.ObjectOld.GetAnnotations()[consent] != e.ObjectNew.GetAnnotations()[consent] ||
+		!e.ObjectOld.GetDeletionTimestamp().Equal(e.ObjectNew.GetDeletionTimestamp())
 }

@@ -180,3 +180,7 @@ A namespace Role cannot grant cluster template access. Explicitly bind a Cluster
 ## Project documentation
 
 Read the [changelog](CHANGELOG.md), [roadmap](ROADMAP.md) and [architecture decisions](docs/adr/0001-secret-access.md). Run `make docs` to regenerate the API reference and `make docs-site` for the searchable static site. See [Contributing](CONTRIBUTING.md) for dependencies and publication.
+
+### Status conflicts and recovery
+
+A status conflict schedules a fresh evaluation after one to two seconds. Readiness, expiry and last success metrics reflect the last accepted or unchanged status. Rejected static references recheck every ten minutes to distinguish rejection from a stalled controller. A workload consent change triggers a check even when its generation stays the same.

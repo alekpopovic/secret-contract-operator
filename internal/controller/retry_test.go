@@ -93,7 +93,7 @@ func TestDependencyStates(t *testing.T) {
 		t.Fatal("required workload missing")
 	}
 	condition(c, api.SecretContractExternalSecretReady, true, "Ready", "Pending")
-	observe(c, true, 0)
+	observation{}.observe(c)
 	reportExpiry(c, time.Now(), certificate)
 	forget(client.ObjectKeyFromObject(c))
 	if _, err := r.Reconcile(t.Context(), ctrl.Request{Name: "absent", Namespace: testNS}); err != nil {
@@ -161,5 +161,49 @@ func TestCorrectedTemplateRecoversWithoutContractEdit(t *testing.T) {
 	}
 	if cl.Get(t.Context(), req.NamespacedName, c) != nil || len(c.Status.Conditions) == 0 || c.Status.Conditions[0].Reason != "SecretMissing" {
 		t.Fatal("corrected template did not resume validation")
+	}
+}
+
+func TestStatusConflictAndRecovery(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if api.AddToScheme(scheme) != nil {
+		t.Fatal("scheme")
+	}
+	c := &api.SecretContract{Name: "conflicted", Namespace: testNS}
+	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(c).WithStatusSubresource(c).Build()
+	key := client.ObjectKeyFromObject(c)
+	defer forget(key)
+	r := SecretContractReconciler{Client: cl, Reader: cl}
+	if err := cl.Get(t.Context(), key, c); err != nil {
+		t.Fatal(err)
+	}
+	stale := c.DeepCopy()
+	c.Spec.SecretRef.Name = "fresh"
+	if err := cl.Update(t.Context(), c); err != nil {
+		t.Fatal(err)
+	}
+	condition(stale, api.SecretContractReady, true, "Satisfied", "Pending")
+	result, err := r.finish(t.Context(), stale, &api.SecretContractStatus{}, time.Minute, observation{})
+	if err != nil || result.RequeueAfter < time.Second || result.RequeueAfter >= 2*time.Second {
+		t.Fatal("expected conflict retry")
+	}
+	if _, ok := tracked.Load(key); ok {
+		t.Fatal("unpublished status counted as ready")
+	}
+	condition(c, api.SecretContractReady, true, "Satisfied", "Pending")
+	if _, err := r.finish(t.Context(), c, &api.SecretContractStatus{}, time.Minute, observation{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := tracked.Load(key); !ok {
+		t.Fatal("missing successful observation")
+	}
+	if err := cl.Delete(t.Context(), c); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.finish(t.Context(), c, &api.SecretContractStatus{}, 0, observation{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := tracked.Load(key); ok {
+		t.Fatal("deleted contract retained")
 	}
 }

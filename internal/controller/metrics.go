@@ -49,7 +49,14 @@ func forget(key client.ObjectKey) {
 	}
 }
 
-func observe(c *api.SecretContract, ok bool, left time.Duration) {
+type observation struct {
+	cert, token  time.Time
+	rotationLeft time.Duration
+}
+
+func (sample observation) observe(c *api.SecretContract) {
+	ok := meta.IsStatusConditionTrue(c.Status.Conditions, string(api.SecretContractReady))
+	left := sample.rotationLeft
 	if _, loaded := tracked.LoadOrStore(client.ObjectKeyFromObject(c), true); !loaded {
 		managed.Inc()
 	}
@@ -59,10 +66,8 @@ func observe(c *api.SecretContract, ok bool, left time.Duration) {
 	}
 	reportState(c, api.SecretContractExternalSecretReady, externalGauge)
 	reportState(c, api.SecretContractWorkloadsConfigured, workloadGauge)
-	if meta.FindStatusCondition(c.Status.Conditions, string(api.SecretContractKeysValid)) == nil {
-		certificate.DeleteLabelValues(c.Namespace, c.Name)
-		tokenExpiry.DeleteLabelValues(c.Namespace, c.Name)
-	}
+	reportExpiry(c, sample.cert, certificate)
+	reportExpiry(c, sample.token, tokenExpiry)
 	value := 1.0
 	if !ok {
 		failures.Inc()

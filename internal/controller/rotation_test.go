@@ -9,6 +9,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	api "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
 )
@@ -105,5 +106,24 @@ func TestMutationBoundaries(t *testing.T) {
 	d.Spec.Template.Spec.Containers[0].Env = []core.EnvVar{{Name: testKey}}
 	if run() != "InjectionConflict" {
 		t.Fatal("conflict ignored")
+	}
+}
+
+func TestConsentEvents(t *testing.T) {
+	old := &apps.Deployment{}
+	next := old.DeepCopy()
+	next.Annotations = map[string]string{"unrelated": "changed"}
+	e := event.UpdateEvent{ObjectOld: old, ObjectNew: next}
+	if workloadChanged(e) {
+		t.Fatal("unrelated metadata change")
+	}
+	next.Annotations[consent] = "db"
+	if !workloadChanged(e) {
+		t.Fatal("consent event ignored")
+	}
+	delete(next.Annotations, consent)
+	next.Generation++
+	if !workloadChanged(e) {
+		t.Fatal("spec change ignored")
 	}
 }

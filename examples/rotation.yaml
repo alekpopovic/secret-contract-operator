@@ -1,3 +1,4 @@
+# Grant or revoke consent on the workload itself to trigger a fresh check.
 # First annotate the Deployment metadata with secret-contract.io/allow-mutation: webapp-database
 apiVersion: secrets.platform.io/v1alpha1
 kind: SecretContract
