@@ -22,6 +22,7 @@ jobs:
           python3 hack/check-alerts.py
           git diff --exit-code -- docs/api.md
           mkdocs build --strict
+          python3 -m zipfile -c bin/docs-site/brand-kit.zip docs/brand
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         with:

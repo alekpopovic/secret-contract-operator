@@ -68,6 +68,7 @@ docs: manifests ## Generate the API reference from CRDs using PyYAML.
 .PHONY: docs-site
 docs-site: docs ## Build and verify the documentation site with MkDocs.
 	mkdocs build --strict
+	python3 -m zipfile -c bin/docs-site/brand-kit.zip docs/brand
 
 .PHONY: fmt
 fmt: ## Run go fmt against code.

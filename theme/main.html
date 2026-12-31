@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block site_meta %}{{ super()|replace("img/favicon.ico", "brand/mark.svg") }}{% endblock %}
+{% block extrahead %}
+<link rel="apple-touch-icon" href="{{ 'brand/mark-180.png'|url }}">
+<meta property="og:title" content="{{ config.site_name }}{% if page and not page.is_homepage %} · {{ page.title }}{% endif %}">
+<meta property="og:description" content="{{ config.site_description }}">
+<meta property="og:image" content="{{ config.site_url }}brand/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#010912">
+{% endblock %}
+{% block site_name %}
+<a class="navbar-brand" href="{{ nav.homepage.url|url }}"><img src="{{ 'brand/mark.svg'|url }}" alt="" width="34" height="34">{{ config.site_name }}</a>
+{% endblock %}
+{% block site_nav %}
+<ul class="navbar-nav ms-auto">
+  <li class="nav-item dropdown">
+    <button class="nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Docs</button>
+    <ul class="dropdown-menu docs-menu">
+      {% for item in nav %}
+        {% if item.children %}
+          <li class="dropdown-header">{{ item.title }}</li>
+          {% for child in item.children %}<li><a class="dropdown-item" href="{{ child.url|url }}">{{ child.title }}</a></li>{% endfor %}
+        {% else %}
+          <li><a class="dropdown-item" href="{{ item.url|url }}{% if item.is_homepage %}#guide{% endif %}">{{ item.title }}</a></li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  </li>
+  <li><a class="nav-link" href="{{ 'api/'|url }}">API</a></li>
+  <li><a class="nav-link" href="{{ 'distribution/'|url }}">Distribution</a></li>
+  <li><a class="nav-link" href="{{ config.repo_url }}/wiki">Wiki</a></li>
+</ul>
+{% endblock %}
+{% block next_prev %}{% endblock %}
+{% block repo %}
+<li><a class="nav-link" href="{{ config.repo_url }}"><i class="fab fa-github"></i> GitHub</a></li>
+{% endblock %}
+{% block content %}
+{% if page.is_homepage %}
+<section class="launch" aria-label="Overview">
+  <div class="pitch">
+    <a class="version" href="{{ 'release/'|url }}"><span></span> Kubernetes operator <b>v0.1.0</b></a>
+    <h1>Validate Secrets<br><em>before rollout.</em></h1>
+    <p>Check required keys, formats and expiration dates in Kubernetes. Give your deployment pipeline a readiness signal that stays current after rotation.</p>
+    <div class="actions">
+      <a class="primary" href="#install">Install with Helm <i class="fa fa-arrow-down"></i></a>
+      <a href="#guide">Read the docs <i class="fa fa-arrow-right"></i></a>
+    </div>
+  </div>
+  <img class="stack" src="{{ 'brand/stack.webp'|url }}" fetchpriority="high" width="520" height="520" alt="">
+</section>
+<section class="paths" aria-label="Operator capabilities">
+  <a href="{{ 'api/'|url }}"><i class="fa fa-list-check"></i><strong>Define a contract</strong><span>Set rules for keys, formats and lifetimes.</span></a>
+  <a href="{{ 'architecture/'|url }}"><i class="fa fa-arrows-rotate"></i><strong>Follow rotations</strong><span>Recheck when Secret metadata changes.</span></a>
+  <a href="{{ 'adr/0002-mutation/'|url }}"><i class="fa fa-shield-halved"></i><strong>Control restarts</strong><span>Keep workload changes opt-in.</span></a>
+</section>
+<section id="install">
+  <h2>Install with Helm</h2>
+  <p>Choose a development cluster and <a href="{{ 'distribution/'|url }}">verify the release</a> first. This installs four CRDs and scopes the operator to the apps namespace.</p>
+  <pre><code>helm upgrade --install contracts \
+  oci://ghcr.io/alekpopovic/charts/secret-contract-operator \
+  --version 0.1.0 -n apps --create-namespace --wait</code></pre>
+  <a href="{{ 'migration/'|url }}">Upgrading an existing installation? Review CRD changes first →</a>
+</section>
+{% endif %}
+<div class="reading" id="guide">
+  <aside>
+    <nav aria-label="On this page">
+      <strong>On this page</strong>
+      {% if page.is_homepage %}<a href="#install">Install with Helm</a>{% endif %}
+      {% for section in page.toc %}
+        {% for child in section.children %}<a href="{{ child.url }}">{{ child.title }}</a>{% endfor %}
+      {% endfor %}
+      <a class="edit" href="{{ page.edit_url }}">Edit on GitHub ↗</a>
+    </nav>
+  </aside>
+  <article role="main">{{ page.content }}</article>
+</div>
+{% endblock %}
+{% block footer %}
+<div class="container bottom">
+  <a href="{{ nav.homepage.url|url }}"><img src="{{ 'brand/mark.svg'|url }}" width="26" alt=""> {{ config.site_name }}</a>
+  <a href="https://artifacthub.io/packages/search?repo=secret-contract-operator">Artifact Hub</a>
+  <a href="{{ config.repo_url }}/blob/main/SECURITY.md">Security</a>
+  <a href="{{ 'brand-kit.zip'|url }}" download>Brand kit ↓</a>
+  <a href="{{ config.repo_url }}/blob/main/LICENSE">Apache 2.0</a>
+</div>
+{% endblock %}

@@ -12,3 +12,119 @@ table td {
     overflow-x: auto;
   }
 }
+
+@font-face {
+  font-family: Manrope;
+  src: url(brand/manrope.woff2) format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  --ink: #010912;
+  --mint: #79ffcf;
+  --line: #203342;
+  --link: #00675c;
+  --muted: #455767;
+}
+[data-bs-theme=dark] {
+  --bs-body-bg: var(--ink);
+  --bs-body-color: #d6e1eb;
+  --bs-border-color: var(--line);
+  --link: var(--mint);
+  --muted: #aec1d2;
+}
+body { font: 500 17px/1.75 Manrope, sans-serif; }
+body::before { display:none }
+body>.container { margin-top:0 }
+.container { max-width:1190px; padding-inline:26px }
+a, a:hover, article code { color:var(--link); text-underline-offset:4px }
+h1,h2,h3,h4 { font-weight:800; letter-spacing:-.04em; color:inherit }
+h2 { font-size:1.85rem; margin:1.5em 0 .55em }
+h3 { font-size:1.35rem; margin:1.5em 0 .5em }
+.navbar.fixed-top { background:var(--ink)!important; border-bottom:1px solid var(--line); min-height:78px; font-size:15px; font-weight:650 }
+.navbar-brand { display:flex; gap:12px; align-items:center; font-weight:800; font-size:19px; letter-spacing:-.035em }
+.navbar .nav-link { color:#c5d2e2; margin-inline:5px }
+.navbar .nav-link:hover,.navbar .nav-link:focus { color:var(--mint) }
+.docs-menu { max-height:65vh; overflow:auto }
+.dropdown-item { font-size:15px }
+.launch { display:grid; grid-template-columns:56% 44%; align-items:center; min-height:565px; padding-block:44px; position:relative; color:#f0f9ff; background:var(--ink); box-shadow:0 0 0 100vmax var(--ink); clip-path:inset(0 -100vmax) }
+.pitch { z-index:1 }
+.stack { width:112%; height:auto; margin:-8% 0 -8% -5%; mask-image:radial-gradient(ellipse,black 52%,transparent 72%) }
+.version { display:inline-flex; gap:12px; align-items:center; text-decoration:none; font:600 13px ui-monospace,monospace; color:#bfd3e1 }
+.version:hover { color:white }
+.version span { width:8px; height:8px; border-radius:50%; background:var(--mint); box-shadow:0 0 14px #36e5b2 }
+.version b { font-weight:500; color:var(--mint); border:1px solid #255343; border-radius:6px; padding:4px 8px }
+.launch h1 { margin:26px 0 20px; font-size:clamp(3.3rem,6.35vw,4.95rem); letter-spacing:-.065em; line-height:1.085 }
+.launch em { color:var(--mint); font-style:normal }
+.launch p { color:#b5c6d7; max-width:515px; font-size:19px; line-height:1.65 }
+.actions { display:flex; flex-wrap:wrap; gap:14px; margin-top:32px }
+.actions a { display:inline-flex; gap:18px; align-items:center; border-radius:9px; padding:12px 21px; font-size:16px; text-decoration:none; font-weight:800; border:1px solid #375165; color:white }
+.actions .primary { background:var(--mint); color:var(--ink); border-color:var(--mint) }
+.actions a:hover { border-color:white; color:white; background:#184039 }
+.actions i { font-size:14px }
+.paths { display:grid; grid-template-columns:repeat(3,1fr); padding-block:33px; border-block:1px solid var(--bs-border-color) }
+.paths a { padding:4px 26px; text-decoration:none; color:inherit }
+.paths a:first-child { padding-left:0 }
+.paths a+a { border-left:1px solid var(--bs-border-color) }
+.paths i { color:var(--link); margin-right:13px }
+.paths strong { font-size:19px; letter-spacing:-.025em; font-weight:800 }
+.paths a:hover strong { color:var(--link); text-decoration:underline }
+.paths span { display:block; color:var(--muted); font-size:15px; margin-top:4px }
+#install { max-width:820px; margin:34px auto 68px }
+#install h2 { font-size:2.4rem }
+.reading { display:grid; grid-template-columns:220px minmax(0,1fr); gap:6%; padding-block:55px; border-top:1px solid var(--bs-border-color) }
+aside nav { position:sticky; top:108px; max-height:calc(100vh - 130px); overflow:auto; font-size:14px }
+aside strong { display:block; margin-bottom:12px }
+aside a { display:block; padding:5px 0; text-decoration:none; color:var(--muted) }
+aside .edit { margin-top:16px; color:var(--link) }
+article { min-width:0; overflow-wrap:anywhere }
+article h1 { margin-bottom:28px; font-size:clamp(2rem,4vw,3rem) }
+article h1 + p { font-size:19px; color:var(--muted) }
+article li { margin-bottom:.6em }
+article table { font-size:15px }
+article td,article th { padding:.8em!important }
+pre { position:relative; background:#091824; padding:44px 20px 18px; border:1px solid #243847; border-radius:12px; margin:22px 0; line-height:1.65 }
+pre code,article pre code { display:block; overflow:auto; color:#c4f7e8; white-space:pre; padding:0; background:transparent }
+.copy-code { position:absolute; right:10px; top:8px; background:#102533; color:var(--mint); border:1px solid #315261; border-radius:6px; font:650 13px Manrope; padding:4px 10px }
+footer { margin:0; padding:0!important; background:var(--ink); border-top:1px solid var(--line) }
+.bottom { display:flex; flex-wrap:wrap; align-items:center; gap:24px; padding-block:32px }
+.bottom a { color:#bfceda; font-size:14px; text-decoration:none }
+.bottom a:hover { color:var(--mint) }
+.bottom a:first-child { margin-right:auto; font-weight:800 }
+.bottom img { margin-right:8px }
+@media(max-width:991px) {
+  .launch { min-height:480px }
+  .launch h1 { font-size:5.9vw }
+  .launch p { font-size:16px }
+  .actions a { padding:11px 14px; font-size:14px; gap:10px }
+  .paths a { padding:0 15px }
+  .paths strong { font-size:16px }
+  .reading { grid-template-columns:170px minmax(0,1fr); gap:4% }
+  #navbar-collapse.show { max-height:72vh; overflow:auto }
+}
+@media(max-width:740px) {
+  .container { padding-inline:21px }
+  .navbar-brand { font-size:16px; gap:7px; margin:0 }
+  .navbar-toggler { padding:5px; font-size:16px }
+  .launch,.paths,.reading { display:block }
+  .launch { padding:42px 12px 0 }
+  .launch h1 { font-size:clamp(32px,10.2vw,62px); margin-top:20px }
+  .stack { width:min(91%,360px); display:block; margin:6px auto 0 }
+  .actions { gap:9px; margin-top:22px }
+  .actions a { padding:10px 12px; font-size:13px }
+  .paths { padding-block:12px }
+  .paths a,.paths a+a { display:block; border:0; padding:12px 0 }
+  .reading { padding-block:30px }
+  aside { display:none }
+  .bottom { gap:15px }
+  .bottom a:first-child { width:100%; text-align:left }
+  #install { margin-block:0 36px }
+}
+article table { display:block; overflow-x:auto }
+article th { white-space:nowrap }
+article td { overflow-wrap:normal }
+article td:first-child { min-width:8em }
+article td:last-child { min-width:15em }
+article td:not(:first-child):not(:last-child) { min-width:5em }
+article td code { color:var(--link) }
+html { scroll-padding-top:94px }
