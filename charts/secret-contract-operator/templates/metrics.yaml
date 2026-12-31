@@ -3,6 +3,10 @@ apiVersion: v1
 kind: Service
 metadata:
   name: {{ .Release.Name }}-metrics
+  {{- if .Values.metrics.openShiftServiceCA }}
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: {{ required "metrics.tlsSecret required" .Values.metrics.tlsSecret | quote }}
+  {{- end }}
   labels:
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/name: secret-contract-operator
@@ -33,6 +37,15 @@ spec:
         ca:
           configMap:
             name: {{ required "metrics.caConfigMap required" .Values.metrics.caConfigMap }}
-            key: ca.crt
+            key: {{ ternary "service-ca.crt" "ca.crt" .Values.metrics.openShiftServiceCA }}
+{{- if .Values.metrics.openShiftServiceCA }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.metrics.caConfigMap | quote }}
+  annotations:
+    service.beta.openshift.io/inject-cabundle: "true"
+{{- end }}
 {{- end }}
 {{- end }}

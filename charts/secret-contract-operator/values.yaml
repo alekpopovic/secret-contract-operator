@@ -13,6 +13,7 @@ resources:
 metrics:
   enabled: false
   serviceMonitor: false
+  openShiftServiceCA: false
   # Pre-provision tls.crt and tls.key with a SAN for the metrics Service.
   tlsSecret: ""
   caConfigMap: ""
@@ -30,3 +31,15 @@ networkPolicy:
   enabled: false
   metricsNamespace: monitoring
   apiServerCIDR: ""
+# One available replica during voluntary disruption when replicaCount > 1.
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+priorityClassName: ""
+nodeSelector: {}
+tolerations: []
+# Custom affinity replaces the preferred separation by hostname.
+preferredAntiAffinity: true
+affinity: {}
+# The chart supplies the release label selector for each constraint.
+topologySpreadConstraints: []

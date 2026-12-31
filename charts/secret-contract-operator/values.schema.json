@@ -1,0 +1,112 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "replicaCount", "namespaced", "workers", "metrics", "admission", "networkPolicy", "podDisruptionBudget", "allowWorkloadMutation", "disablePatterns"],
+  "definitions": {
+    "name": {"type": "string", "maxLength": 253, "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"},
+    "switch": {"type": "boolean"}
+  },
+  "properties": {
+    "global": {"type": "object"},
+    "image": {
+      "type": "object", "additionalProperties": false,
+      "required": ["repository", "tag", "pullPolicy"],
+      "properties": {
+        "repository": {"type": "string", "pattern": "^[a-zA-Z0-9._:/-]+$"},
+        "tag": {"type": "string", "pattern": "^([a-zA-Z0-9_][a-zA-Z0-9._-]{0,127})?$"},
+        "pullPolicy": {"enum": ["Always", "IfNotPresent", "Never"]}
+      }
+    },
+    "replicaCount": {"type": "integer", "minimum": 1},
+    "workers": {"type": "integer", "minimum": 1, "maximum": 32},
+    "namespaced": {"$ref": "#/definitions/switch"},
+    "allowWorkloadMutation": {"$ref": "#/definitions/switch"},
+    "disablePatterns": {"$ref": "#/definitions/switch"},
+    "resources": {"type": "object"},
+    "metrics": {
+      "type": "object", "additionalProperties": false,
+      "required": ["enabled", "serviceMonitor", "openShiftServiceCA"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "serviceMonitor": {"$ref": "#/definitions/switch"},
+        "openShiftServiceCA": {"$ref": "#/definitions/switch"},
+        "tlsSecret": {"type": "string"},
+        "caConfigMap": {"type": "string"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"serviceMonitor": {"const": true}}},
+          "then": {"required": ["caConfigMap", "tlsSecret"], "properties": {"enabled": {"const": true}, "caConfigMap": {"$ref": "#/definitions/name"}, "tlsSecret": {"$ref": "#/definitions/name"}}}
+        },
+        {
+          "if": {"properties": {"openShiftServiceCA": {"const": true}}},
+          "then": {"required": ["tlsSecret"], "properties": {"enabled": {"const": true}, "tlsSecret": {"$ref": "#/definitions/name"}}}
+        }
+      ]
+    },
+    "admission": {
+      "type": "object", "additionalProperties": false, "required": ["enabled"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "tlsSecret": {"type": "string"},
+        "caBundle": {"type": "string"},
+        "clusterIssuer": {"type": "string"}
+      }
+    },
+    "networkPolicy": {
+      "type": "object", "additionalProperties": false,
+      "required": ["enabled", "metricsNamespace"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "metricsNamespace": {"$ref": "#/definitions/name"},
+        "apiServerCIDR": {"type": "string"}
+      }
+    },
+    "remoteGrants": {
+      "type": "array", "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z0-9-]+/[a-z0-9-]+/[a-z0-9.-]+$"}
+    },
+    "ruleTemplates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array", "minItems": 1,
+        "items": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string", "minLength": 1}}}
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "secret", "template"],
+        "properties": {
+          "name": {"$ref": "#/definitions/name"},
+          "secret": {"$ref": "#/definitions/name"},
+          "template": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object", "additionalProperties": false, "required": ["enabled", "minAvailable"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "minAvailable": {"type": "integer", "minimum": 1}
+      }
+    },
+    "priorityClassName": {"type": "string"},
+    "preferredAntiAffinity": {"type": "boolean"},
+    "affinity": {"type": "object"},
+    "nodeSelector": {"type": "object", "additionalProperties": {"type": "string"}},
+    "tolerations": {"type": "array", "items": {"type": "object"}},
+    "topologySpreadConstraints": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["topologyKey", "maxSkew", "whenUnsatisfiable"],
+        "properties": {
+          "topologyKey": {"type": "string", "minLength": 1},
+          "maxSkew": {"type": "integer", "minimum": 1},
+          "whenUnsatisfiable": {"enum": ["DoNotSchedule", "ScheduleAnyway"]}
+        }
+      }
+    }
+  }
+}

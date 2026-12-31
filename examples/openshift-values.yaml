@@ -1,0 +1,7 @@
+# Use unused, release-specific names for Service CA managed objects.
+metrics:
+  enabled: true
+  serviceMonitor: true
+  openShiftServiceCA: true
+  tlsSecret: contracts-metrics-serving
+  caConfigMap: contracts-service-ca

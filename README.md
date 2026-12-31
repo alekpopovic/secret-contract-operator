@@ -94,9 +94,15 @@ helm upgrade --install contracts charts/secret-contract-operator \
   -n apps --create-namespace --set image.repository="${IMG%:*}" --set image.tag="${IMG##*:}"
 ```
 
-The chart installs the CRD, two replicas with leader election and namespace-scoped roles. On upgrades apply config/crd/bases separately first. The development tag is a placeholder until an image is published. Set namespaced=false for cluster-wide validation. allowWorkloadMutation grants patch access only in the release namespace. remoteGrants accepts a list of exact read grants. See [reusable rule sets](examples/helm-values.yaml).
+The chart installs four CRDs, two replicas with leader election and namespace-scoped roles. On upgrades apply config/crd/bases separately first. The development tag is a placeholder until an image is published. Set namespaced=false for cluster-wide validation. allowWorkloadMutation grants patch access only in the release namespace. remoteGrants accepts a list of exact read grants. See [reusable rule sets](examples/helm-values.yaml).
 
 To enable admission, provision a TLS Secret with SAN contracts-webhook.apps.svc and add `-f examples/admission.yaml --set-string admission.caBundle="$(base64 -w0 ca.crt)"`. Enable metrics.enabled and metrics.serviceMonitor with metrics.tlsSecret and metrics.caConfigMap for verified HTTPS scraping. Grant the scraper GET on /metrics. The certificate SAN must match contracts-metrics.apps.svc. Adjust both names for your release and namespace.
+
+### Availability and OpenShift
+
+With at least two replicas, the default PodDisruptionBudget keeps one available during voluntary disruption. The scheduler prefers different hosts. See [three replicas with zone spreading](examples/ha-values.yaml) for node selection and tolerations. Optional `priorityClassName` must already exist. A custom `affinity` overrides the preferred separation. Hard scheduling constraints can prevent rollout. Check `kubectl -n apps get pdb,pods` after installation.
+
+[OpenShift settings](examples/openshift-values.yaml) request a serving certificate from the [Service CA](https://docs.redhat.com/en/documentation/openshift_container_platform/4.2/html/authentication/configuring-certificates) and use a dedicated injected CA ConfigMap for the ServiceMonitor. Use fresh object names. The platform manages the serving Secret, and its CA injector controls the entire ConfigMap. The chart leaves the non-root UID to the platform. Confirm the monitoring stack permits the ServiceMonitor and its token configuration. Validate SCC admission and HTTPS scraping in the target OpenShift environment.
 
 ## GitOps and secret stores
 
@@ -117,7 +123,14 @@ Run `bash examples/integration.sh` or dispatch the Integration workflow to test 
 
 ## Delivery
 
-CI checks Go versions, generated files, race tests, lint, Helm and Kind. Dependabot tracks modules, container dependencies and workflow actions. The [release workflow](.github/workflows/release.yml) runs on semantic version tags, checks for fixable high and critical vulnerabilities and publishes a signed GHCR image with a Helm package and CycloneDX SBOM. The image build targets Linux amd64. A branch push does not publish a release.
+CI checks Go versions, generated files, race tests, lint, Helm and Kind. Dependabot tracks modules, container dependencies and workflow actions. The [release workflow](.github/workflows/release.yml) runs on semantic version tags, checks for fixable high and critical vulnerabilities and publishes a signed Linux amd64/arm64 GHCR image index, signed [Helm OCI chart](https://helm.sh/docs/topics/registries/) and per-platform CycloneDX SBOMs. A branch push does not publish a release.
+
+For a published release, set `VERSION` to the chart version without the leading v. Verify signatures and checksums as described in [Contributing](CONTRIBUTING.md) first.
+
+```sh
+helm upgrade --install contracts oci://ghcr.io/alekpopovic/charts/secret-contract-operator \
+  --version "${VERSION:?set a published chart version}" -n apps --create-namespace
+```
 
 ## Workload consent and hardening
 

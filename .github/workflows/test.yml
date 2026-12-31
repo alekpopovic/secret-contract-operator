@@ -28,7 +28,7 @@ jobs:
           version=$(cat .go-version)
           test "$(go env GOVERSION)" = "go$version"
           grep -Fx "go $version" go.mod
-          grep -F "FROM golang:$version@sha256:" Dockerfile
+          grep -F "FROM --platform=\$BUILDPLATFORM golang:$version@sha256:" Dockerfile
           grep -F '"image": "golang:'"$version"'"' .devcontainer/devcontainer.json
 
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
@@ -43,5 +43,4 @@ jobs:
           go test ./internal/contract -run "^$" -fuzz=FuzzFormats -fuzztime=10s
           git diff --exit-code
           go test -race ./internal/...
-          helm lint charts/secret-contract-operator
-          helm template contracts charts/secret-contract-operator -f examples/helm-values.yaml >/dev/null
+          bash hack/check-chart.sh

@@ -4,3 +4,14 @@ description: Validate application requirements for Kubernetes Secrets
 type: application
 version: 0.1.0-dev
 appVersion: dev
+home: https://github.com/alekpopovic/secret-contract-operator
+sources:
+  - https://github.com/alekpopovic/secret-contract-operator
+keywords: [kubernetes, secrets, validation, operator]
+annotations:
+  artifacthub.io/license: Apache-2.0
+  artifacthub.io/links: |
+    - name: Source code
+      url: https://github.com/alekpopovic/secret-contract-operator
+    - name: Security policy
+      url: https://github.com/alekpopovic/secret-contract-operator/blob/main/SECURITY.md

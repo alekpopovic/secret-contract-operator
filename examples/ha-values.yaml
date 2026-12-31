@@ -1,0 +1,13 @@
+replicaCount: 3
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 2
+nodeSelector:
+  kubernetes.io/os: linux
+tolerations:
+  - {key: dedicated, operator: Equal, value: platform, effect: NoSchedule}
+# Set priorityClassName to an existing PriorityClass when needed.
+topologySpreadConstraints:
+  - topologyKey: topology.kubernetes.io/zone
+    maxSkew: 1
+    whenUnsatisfiable: ScheduleAnyway
