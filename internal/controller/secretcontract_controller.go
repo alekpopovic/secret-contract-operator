@@ -75,10 +75,11 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	old := c.Status.DeepCopy()
 	c.Status = api.SecretContractStatus{SecretName: c.Spec.SecretRef.Name, ObservedGeneration: c.Generation, LastChangedTime: old.LastChangedTime, LastCheckedTime: old.LastCheckedTime}
 	key, allowed := r.secretKey(c)
+	if allowed && old.SecretName == key.Name && restarts(c.Spec) {
+		// Keep the previous rollout baseline while reads or shared rules are unavailable.
+		c.Status.WorkloadStatuses = old.WorkloadStatuses
+	}
 	if allowed && !r.resolve(ctx, c) {
-		if old.SecretName == key.Name && restarts(c.Spec) {
-			c.Status.WorkloadStatuses = old.WorkloadStatuses
-		}
 		condition(c, api.SecretContractReady, false, "Satisfied", "RulesUnavailable")
 		observe(c, false, 0)
 		return ctrl.Result{RequeueAfter: time.Minute}, r.publish(ctx, c, old)
@@ -86,18 +87,21 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	if !allowed || !r.permittedRules(c) {
 		condition(c, api.SecretContractReady, false, "Satisfied", "ReferenceDenied")
 		observe(c, false, 0)
-		return ctrl.Result{}, r.publish(ctx, c, old)
+		var retry ctrl.Result
+		if allowed && c.Spec.TemplateRef != nil {
+			// Templates are polled. A corrected rule must unblock an unchanged contract.
+			retry.RequeueAfter = time.Minute
+		}
+		return retry, r.publish(ctx, c, old)
 	}
 	secret := &core.Secret{}
 	err := r.Reader.Get(ctx, key, secret)
 	if err != nil && !apierrors.IsNotFound(err) {
-		if old.SecretName == key.Name && restarts(c.Spec) {
-			c.Status.WorkloadStatuses = old.WorkloadStatuses
-		}
 		condition(c, api.SecretContractReady, false, "Satisfied", "ReadFailed")
 		observe(c, false, 0)
 		return ctrl.Result{}, errors.Join(errors.New("secret read failed"), r.publish(ctx, c, old))
 	}
+	c.Status.WorkloadStatuses = nil
 	return r.evaluate(ctx, c, old, secret, err == nil, key.Namespace != c.Namespace)
 }
 

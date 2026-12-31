@@ -128,3 +128,38 @@ func TestReconcileFailures(t *testing.T) {
 		}
 	}
 }
+
+func TestCorrectedTemplateRecoversWithoutContractEdit(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := api.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	if err := clientgoscheme.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &api.SecretContractTemplate{Name: "rules", Namespace: testNS}
+	tmpl.Spec.RequiredKeys = []api.SecretKeyRule{{Name: testKey, Pattern: ".*"}}
+	c := &api.SecretContract{Name: "recovery", Namespace: testNS}
+	c.Spec.SecretRef.Name = c.Name
+	c.Spec.TemplateRef = &api.TemplateReference{Name: tmpl.Name}
+	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(c, tmpl).WithStatusSubresource(c).Build()
+	r := SecretContractReconciler{Client: cl, Reader: cl, DisablePatterns: true}
+	req := ctrl.Request{NamespacedName: client.ObjectKeyFromObject(c)}
+	result, err := r.Reconcile(t.Context(), req)
+	if err != nil || result.RequeueAfter != time.Minute {
+		t.Fatal("blocked template was not scheduled for reevaluation")
+	}
+	if err := cl.Get(t.Context(), req.NamespacedName, c); err != nil || len(c.Status.Conditions) != 1 || c.Status.Conditions[0].Reason != "ReferenceDenied" {
+		t.Fatal("blocked template must fail before the Secret read")
+	}
+	tmpl.Spec.RequiredKeys[0].Pattern = ""
+	if err := cl.Update(t.Context(), tmpl); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Reconcile(t.Context(), req); err != nil {
+		t.Fatal(err)
+	}
+	if cl.Get(t.Context(), req.NamespacedName, c) != nil || len(c.Status.Conditions) == 0 || c.Status.Conditions[0].Reason != "SecretMissing" {
+		t.Fatal("corrected template did not resume validation")
+	}
+}

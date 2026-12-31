@@ -134,7 +134,7 @@ helm upgrade --install contracts oci://ghcr.io/alekpopovic/charts/secret-contrac
 
 ## Workload consent and hardening
 
-Before upgrading a mutating installation, annotate each workload's own metadata with `secret-contract.io/allow-mutation` listing exact comma-separated Secret names. This consent is required in addition to RBAC and both controller and contract opt-ins. Restrict access to that annotation. Remote grants always reject regex and JSON Schema rules. Use `--disable-patterns` to reject local patterns too. Other validation outcomes remain sensitive.
+Before upgrading a mutating installation, annotate each workload's own metadata with `secret-contract.io/allow-mutation` listing exact comma-separated Secret names. This consent is required in addition to RBAC and both controller and contract opt-ins. Restrict access to that annotation. Remote grants always reject regex and JSON Schema rules. Use `--disable-patterns` to reject local patterns and JSON Schema too. If a shared template contains a prohibited rule, the controller checks for a corrected template every minute. Other validation outcomes remain sensitive.
 
 [Hardened Helm settings](examples/secure-values.yaml) require cert-manager with CA injection and a trusted ClusterIssuer. Supply the API server source CIDR as observed by your CNI. Verify webhook connectivity before enabling enforcement. The ingress policy allows the metrics namespace on 8443 and the configured control plane on 9443 when enabled. Keep cluster egress to the API server available.
 

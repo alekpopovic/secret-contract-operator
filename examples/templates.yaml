@@ -1,3 +1,4 @@
+# Template edits are polled every minute, including after a disallowed pattern is removed.
 apiVersion: secrets.platform.io/v1alpha1
 kind: SecretContractTemplate
 metadata: {name: database}
