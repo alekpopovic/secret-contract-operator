@@ -22,7 +22,7 @@ func TestStructured(t *testing.T) {
 		input  string
 		want   bool
 	}{
-		{api.SecretKeyFormatDocker, `{"auths":{"example.org":{}}}`, true},
+		{api.SecretKeyFormatDocker, `{"auths":{"example.org":{}}}`, false},
 		{api.SecretKeyFormatDocker, `{}`, false},
 		{api.SecretKeyFormatDocker, `{"auths":{"":null}}`, false},
 		{api.SecretKeyFormatYAML, "[]", true},

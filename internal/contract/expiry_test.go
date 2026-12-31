@@ -106,3 +106,32 @@ func TestInvalidCertificateEncoding(t *testing.T) {
 
 const certificatePEMType = "CERTIFICATE"
 const publicPEMType = "PUBLIC KEY"
+
+func TestIntermediateLifetime(t *testing.T) {
+	now := time.Now().Truncate(time.Second)
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal("key generation")
+	}
+	issue := func(start, end time.Time) []byte {
+		cert := &x509.Certificate{SerialNumber: big.NewInt(5), NotBefore: start, NotAfter: end}
+		der, err := x509.CreateCertificate(rand.Reader, cert, cert, pub, priv)
+		if err != nil {
+			t.Fatal("certificate generation")
+		}
+		return pem.EncodeToMemory(&pem.Block{Type: certificatePEMType, Bytes: der})
+	}
+	leaf := issue(now.Add(-time.Hour), now.Add(time.Hour))
+	bundle := append(leaf, issue(now, now.Add(time.Minute))...)
+	rule := api.SecretKeyRule{Format: api.SecretKeyFormatTLS, TLS: &api.TLSChecks{CheckChainExpiry: true}}
+	var res Result
+	if res.expiry(rule, bundle, now) != "" || res.Next != time.Minute || res.expiry(rule, bundle, now.Add(time.Minute)) != "Expired" {
+		t.Fatal("issuer lifetime")
+	}
+	for _, kind := range []string{certificatePEMType, publicPEMType} {
+		malformed := append(leaf, pem.EncodeToMemory(&pem.Block{Type: kind, Bytes: []byte{1}})...)
+		if res.expiry(rule, malformed, now) != invalidCertificate {
+			t.Fatal("malformed issuer")
+		}
+	}
+}

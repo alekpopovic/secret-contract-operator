@@ -1,0 +1,31 @@
+apiVersion: secrets.platform.io/v1beta1
+kind: SecretContract
+metadata: {name: service-lifetime}
+spec:
+  secretRef: {name: service-config}
+  requiredKeys:
+    - name: tls.crt
+      format: TLSCertificate
+      minRemaining: 24h
+      warnBefore: 168h
+      tls:
+        verifyChain: true
+        checkChainExpiry: true
+        hostname: api.example.org
+        privateKey: tls.key
+    - name: TOKEN
+      format: JWT
+      minRemaining: 5m
+      jwt:
+        requireIssuedAt: true
+        requireNotBefore: true
+        subject: service
+        requiredClaims: [scope]
+        # For authentication supply a trusted public PKIX PEM in publicKey.
+    - name: SETTINGS
+      format: YAML
+      requiredFields: [database.host, database.port]
+      requiresKeys: [DB_URL]
+    - name: OPTIONS
+      format: JSON
+      requiredFields: [region]

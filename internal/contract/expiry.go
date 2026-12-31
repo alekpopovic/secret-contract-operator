@@ -25,7 +25,7 @@ func (r *Result) expiry(rule api.SecretKeyRule, data []byte, now time.Time) stri
 		if !validFormat(api.SecretKeyFormatPEM, data) {
 			return invalidCertificate
 		}
-		block, _ := pem.Decode(bytes.TrimSpace(data))
+		block, rest := pem.Decode(bytes.TrimSpace(data))
 		if block.Type != "CERTIFICATE" {
 			return invalidCertificate
 		}
@@ -34,6 +34,24 @@ func (r *Result) expiry(rule api.SecretKeyRule, data []byte, now time.Time) stri
 			return invalidCertificate
 		}
 		start, end = cert.NotBefore, cert.NotAfter
+		if rule.TLS != nil && rule.TLS.CheckChainExpiry {
+			for len(bytes.TrimSpace(rest)) > 0 {
+				block, rest = pem.Decode(rest)
+				if block == nil || block.Type != "CERTIFICATE" {
+					return invalidCertificate
+				}
+				issuer, err := x509.ParseCertificate(block.Bytes)
+				if err != nil {
+					return invalidCertificate
+				}
+				if issuer.NotBefore.After(start) {
+					start = issuer.NotBefore
+				}
+				if issuer.NotAfter.Before(end) {
+					end = issuer.NotAfter
+				}
+			}
+		}
 	} else {
 		seconds, ok := jwtExpiry(data)
 		if !ok {
@@ -63,6 +81,12 @@ func (r *Result) expiry(rule api.SecretKeyRule, data []byte, now time.Time) stri
 		} else {
 			r.schedule(left - w.Duration)
 		}
+	}
+	if limit := rule.MinRemaining; limit != nil {
+		if left <= limit.Duration {
+			return "InsufficientLifetime"
+		}
+		r.schedule(left - limit.Duration)
 	}
 	return ""
 }

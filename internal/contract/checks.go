@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/json"
+
 	"encoding/pem"
 	"errors"
 	"net/url"
@@ -25,18 +25,7 @@ func structured(format api.SecretKeyFormat, b []byte) bool {
 		_, ok := yamlDocument(b)
 		return ok
 	case api.SecretKeyFormatDocker:
-		var config struct {
-			Auths map[string]map[string]any `json:"auths"`
-		}
-		if json.Unmarshal(b, &config) != nil || len(config.Auths) == 0 {
-			return false
-		}
-		for name, auth := range config.Auths {
-			if name == "" || auth == nil {
-				return false
-			}
-		}
-		return true
+		return validDocker(b)
 	case api.SecretKeyFormatSSH:
 		_, _, _, rest, err := ssh.ParseAuthorizedKey(b)
 		if err == nil {
@@ -69,6 +58,9 @@ func conforms(rule string, data []byte) bool {
 }
 
 func extraChecks(rule api.SecretKeyRule, b []byte, data map[string][]byte, now time.Time) bool {
+	if !dependenciesMet(rule, b, data) {
+		return false
+	}
 	if rule.JSONSchema != "" && !conforms(rule.JSONSchema, b) {
 		return false
 	}
@@ -126,10 +118,19 @@ func checkJWT(p *api.JWTChecks, b []byte, now time.Time) bool {
 	if p.Audience != "" {
 		options = append(options, jwt.WithAudience(p.Audience))
 	}
+	if p.Subject != "" {
+		options = append(options, jwt.WithSubject(p.Subject))
+	}
+	if p.RequireIssuedAt {
+		options = append(options, jwt.WithIssuedAt())
+	}
+	if p.RequireNotBefore {
+		options = append(options, jwt.WithNotBeforeRequired())
+	}
+	claims := jwt.MapClaims{}
 	if p.PublicKey == "" {
-		claims := &jwt.RegisteredClaims{}
 		_, _, err := jwt.NewParser().ParseUnverified(string(b), claims)
-		return err == nil && jwt.NewValidator(options...).Validate(claims) == nil
+		return err == nil && jwt.NewValidator(options...).Validate(claims) == nil && claimsPresent(p, claims)
 	}
 	block, rest := pem.Decode([]byte(p.PublicKey))
 	if block == nil || block.Type != "PUBLIC KEY" || len(bytes.TrimSpace(rest)) != 0 {
@@ -139,6 +140,6 @@ func checkJWT(p *api.JWTChecks, b []byte, now time.Time) bool {
 	if err != nil {
 		return false
 	}
-	token, err := jwt.Parse(string(b), func(*jwt.Token) (any, error) { return key, nil }, options...)
-	return err == nil && token.Valid
+	token, err := jwt.ParseWithClaims(string(b), claims, func(*jwt.Token) (any, error) { return key, nil }, options...)
+	return err == nil && token.Valid && claimsPresent(p, claims)
 }

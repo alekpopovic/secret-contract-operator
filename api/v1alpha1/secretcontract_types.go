@@ -153,7 +153,25 @@ type LocalSecretReference struct {
 // SecretKeyRule defines validation rules for one Secret key.
 // +kubebuilder:validation:XValidation:rule="!has(self.minLength) || !has(self.maxLength) || self.minLength <= self.maxLength",message="minLength exceeds maxLength"
 // +kubebuilder:validation:XValidation:rule="!has(self.warnBefore) || (self.format in ['TLSCertificate','JWT'] && duration(self.warnBefore) > duration('0s'))",message="warnBefore requires a positive duration and an expiring format"
+// +kubebuilder:validation:XValidation:rule="!has(self.minRemaining) || (self.format in ['TLSCertificate','JWT'] && duration(self.minRemaining) > duration('0s'))",message="minRemaining requires an expiring format and a positive duration"
+// +kubebuilder:validation:XValidation:rule="!has(self.requiredFields) || self.format in ['JSON','YAML']",message="requiredFields requires JSON or YAML"
 type SecretKeyRule struct {
+	// Reject certificates or tokens at or below this remaining lifetime.
+	// +optional
+	MinRemaining *metav1.Duration `json:"minRemaining,omitempty"`
+	// Non-null nested object fields separated by dots.
+	// +kubebuilder:validation:MaxItems=32
+	// +kubebuilder:validation:items:MaxLength=256
+	// +kubebuilder:validation:items:MinLength=1
+	// +optional
+	RequiredFields []string `json:"requiredFields,omitempty"`
+	// Other Secret keys that must exist when this key is present.
+	// +kubebuilder:validation:MaxItems=32
+	// +kubebuilder:validation:items:MaxLength=253
+	// +kubebuilder:validation:items:MinLength=1
+	// +optional
+	RequiresKeys []string `json:"requiresKeys,omitempty"`
+
 	// Inline JSON Schema. Remote references are disabled.
 	// +optional
 	// +kubebuilder:validation:MaxLength=8192
@@ -482,6 +500,8 @@ func init() {
 
 // TLSChecks selects certificate validation beyond checking dates.
 type TLSChecks struct {
+	// Include supplied intermediate certificates in lifetime checks.
+	CheckChainExpiry bool `json:"checkChainExpiry,omitempty"`
 	// Check the leaf certificate against this DNS name or IP address.
 	Hostname string `json:"hostname,omitempty"`
 	// Verify the chain for server authentication using system roots unless caKey is set.
@@ -494,6 +514,17 @@ type TLSChecks struct {
 
 // JWTChecks selects claims and an optional pinned public verification key.
 type JWTChecks struct {
+	// Require a valid issuance time and reject future issuance.
+	RequireIssuedAt bool `json:"requireIssuedAt,omitempty"`
+	// Require a valid not-before timestamp.
+	RequireNotBefore bool `json:"requireNotBefore,omitempty"`
+	// Require a specific subject.
+	Subject string `json:"subject,omitempty"`
+	// Additional claim names required to be present and non-null.
+	// +kubebuilder:validation:MaxItems=32
+	// +kubebuilder:validation:items:MaxLength=128
+	// +kubebuilder:validation:items:MinLength=1
+	RequiredClaims []string `json:"requiredClaims,omitempty"`
 	// Require the exact issuer claim. Authentication also requires publicKey.
 	Issuer string `json:"issuer,omitempty"`
 	// Require this audience among the token audiences. Authentication also requires publicKey.
