@@ -38,6 +38,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
+	"sigs.k8s.io/controller-runtime/pkg/manager"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	api "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
@@ -190,6 +191,11 @@ func condition(c *api.SecretContract, kind api.SecretContractConditionType, ok b
 // Publish metrics only after the API has accepted the status, or it already matches.
 // A conflict requires a fresh reconciliation, never a replay of stale status.
 func (r *SecretContractReconciler) finish(ctx context.Context, c *api.SecretContract, old *api.SecretContractStatus, after time.Duration, sample observation) (ctrl.Result, error) {
+	if meta.IsStatusConditionTrue(c.Status.Conditions, string(api.SecretContractReady)) {
+		evaluations.WithLabelValues("satisfied").Inc()
+	} else {
+		evaluations.WithLabelValues("unsatisfied").Inc()
+	}
 	err := r.publish(ctx, c, old)
 	switch {
 	case apierrors.IsConflict(err):
@@ -222,8 +228,14 @@ func (r *SecretContractReconciler) publish(ctx context.Context, c *api.SecretCon
 	}
 	c.Status.LastCheckedTime = &now
 	if err := r.Status().Update(ctx, c); err != nil {
+		result := "error"
+		if apierrors.IsConflict(err) {
+			result = "conflict"
+		}
+		statusWrites.WithLabelValues(result).Inc()
 		return err
 	}
+	statusWrites.WithLabelValues("success").Inc()
 	if r.Recorder != nil && meta.IsStatusConditionTrue(c.Status.Conditions, string(api.SecretContractExpiring)) && !meta.IsStatusConditionTrue(old.Conditions, string(api.SecretContractExpiring)) {
 		r.Recorder.Eventf(c, nil, core.EventTypeWarning, "ExpiryApproaching", "Validate", "A certificate or token is approaching expiration")
 	}
@@ -267,6 +279,18 @@ func (r *SecretContractReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		return err
 	}
 	if err := mgr.GetFieldIndexer().IndexField(context.Background(), &api.SecretContract{}, dependencyIndex, dependencies); err != nil {
+		return err
+	}
+	if err := mgr.Add(manager.RunnableFunc(func(ctx context.Context) error {
+		select {
+		case <-mgr.Elected():
+			activeLeader.Set(1)
+			defer activeLeader.Set(0)
+			<-ctx.Done()
+		case <-ctx.Done():
+		}
+		return nil
+	})); err != nil {
 		return err
 	}
 	b := ctrl.NewControllerManagedBy(mgr).

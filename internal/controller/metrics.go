@@ -19,6 +19,9 @@ func gauge(name, help string) *prometheus.GaugeVec {
 
 var (
 	tracked            sync.Map
+	activeLeader       = prometheus.NewGauge(prometheus.GaugeOpts{Name: "secretcontract_active_leader", Help: "One while this manager runs leader-only tasks."})
+	evaluations        = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "secretcontract_evaluations_total", Help: "Evaluated readiness outcomes before writing status."}, []string{"result"})
+	statusWrites       = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "secretcontract_status_writes_total", Help: "Actual status update requests by result."}, []string{"result"})
 	managed            = prometheus.NewGauge(prometheus.GaugeOpts{Name: "secretcontract_managed_resources_total", Help: "Number of evaluated contracts under management."})
 	lastSuccess        = gauge("last_success_timestamp", "Unix time of most recent Ready evaluation in this process.")
 	lastEvaluation     = gauge("last_evaluation_timestamp", "Unix time of latest evaluation.")
@@ -37,7 +40,7 @@ var (
 )
 
 func init() {
-	metrics.Registry.MustRegister(managed, lastSuccess, lastEvaluation, certificate, tokenExpiry, externalGauge, workloadGauge, patchFailures, validationDuration, readiness, missing, age, failures, restartsTotal, duration)
+	metrics.Registry.MustRegister(activeLeader, evaluations, statusWrites, managed, lastSuccess, lastEvaluation, certificate, tokenExpiry, externalGauge, workloadGauge, patchFailures, validationDuration, readiness, missing, age, failures, restartsTotal, duration)
 }
 
 func forget(key client.ObjectKey) {

@@ -51,4 +51,28 @@ spec:
         - alert: SecretContractCertificate1Days
           expr: secretcontract_certificate_expiry_seconds <= 86400 and secretcontract_certificate_expiry_seconds > 0
           labels: {severity: critical}
-          annotations: {summary: Certificate expires within 1 days}
+          annotations: {summary: Certificate expires within 1 day}
+
+        - alert: SecretContractJWTExpiring
+          expr: secretcontract_jwt_expiry_seconds > 0 and secretcontract_jwt_expiry_seconds <= 3600
+          labels: {severity: warning}
+          annotations: {summary: Token expires within an hour}
+        - alert: SecretContractJWTExpired
+          expr: secretcontract_jwt_expiry_seconds <= 0
+          labels: {severity: critical}
+          annotations: {summary: Token has expired}
+        - alert: SecretContractNoLeader
+          expr: max by (namespace, job, service) (secretcontract_active_leader) == 0
+          for: 2m
+          labels: {severity: critical}
+          annotations: {summary: No active controller leader}
+        - alert: SecretContractQueueStalled
+          expr: workqueue_depth{name="secretcontract"} > 0 and increase(workqueue_work_duration_seconds_count{name="secretcontract"}[5m]) == 0
+          for: 2m
+          labels: {severity: critical}
+          annotations: {summary: Queue has pending contracts and no completed work}
+        - alert: SecretContractStatusWritesFailing
+          expr: sum(increase(secretcontract_status_writes_total{result="error"}[5m])) > 0
+          for: 5m
+          labels: {severity: warning}
+          annotations: {summary: Status writes keep failing}

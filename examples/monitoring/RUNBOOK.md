@@ -18,3 +18,15 @@ Proposed monthly objectives are 99.9% metrics endpoint availability and 99% of o
 max(up{job=~".*secret-contract-operator.*"}) or vector(0)
 avg((time() - secretcontract_last_evaluation_timestamp) < bool 900)
 ```
+
+## Queue, leadership and token alerts
+
+| Alert | Response |
+| --- | --- |
+| SecretContractJWTExpiring | Check the producer renewal schedule and confirm that the application can reload the replacement before expiration. |
+| SecretContractJWTExpired | Renew through the producer and verify contract and application readiness. |
+| SecretContractNoLeader | Check the Lease, controller replicas and API connectivity. A missing scrape target is handled separately. |
+| SecretContractQueueStalled | Check worker saturation, stuck API calls, throttling and the oldest unprocessed work. |
+| SecretContractStatusWritesFailing | Verify status RBAC and admission health. Compare evaluations with successful status writes and conflicts. |
+
+The leader alert groups by namespace, job and service. Retain these labels or adapt the query for multiple installations. Set the JWT thresholds to fit your token lifetime. Use the [capacity dashboard](capacity.json) to distinguish a growing backlog from steady throughput. Run `python3 hack/check-alerts.py` with Docker and PyYAML to exercise every rule.
