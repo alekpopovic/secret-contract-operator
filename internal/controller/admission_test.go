@@ -51,3 +51,21 @@ func TestGuards(t *testing.T) {
 		t.Fatal("remote pattern enabled")
 	}
 }
+
+func TestInvalidAdmission(t *testing.T) {
+	r := SecretContractReconciler{}
+	req := admission.Request{}
+	if r.Admit(t.Context(), req).Allowed {
+		t.Fatal("invalid kind accepted")
+	}
+	req.Kind.Group = api.GroupVersion.Group
+	req.Kind.Kind = "SecretContract"
+	req.Object.Raw = []byte(`{"spec":{"rotation":{"restartAnnotation":"!"}}}`)
+	if r.Admit(t.Context(), req).Allowed {
+		t.Fatal("bad annotation accepted")
+	}
+	req.Object.Raw = []byte(`{"spec":{"secretRef":{"namespace":"remote"}}}`)
+	if r.Admit(t.Context(), req).Allowed {
+		t.Fatal("unauthorized read accepted")
+	}
+}

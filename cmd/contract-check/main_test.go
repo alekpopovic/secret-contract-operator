@@ -37,3 +37,15 @@ func TestCheck(t *testing.T) {
 		t.Fatal("unsafe parse error")
 	}
 }
+
+func TestRun(t *testing.T) {
+	var out strings.Builder
+	if run(nil, nil, &out) != 2 || run([]string{"check", "missing"}, nil, &out) != 2 {
+		t.Fatal("input error not handled")
+	}
+	s := core.Secret{Name: "watch-smoke", Kind: "Secret", APIVersion: "v1"}
+	raw, err := json.Marshal(s)
+	if err != nil || run([]string{"check", "../../examples/watch.yaml"}, bytes.NewReader(raw), &out) != 0 {
+		t.Fatal("expected success")
+	}
+}

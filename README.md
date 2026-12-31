@@ -111,6 +111,10 @@ Keep workload requirements out of a pre-deployment contract to avoid circular de
 
 Run `make test-e2e` with Docker, Kind and kubectl. The suite creates a disposable cluster with an isolated kubeconfig, checks [Secret creation, deletion and recreation](examples/watch.yaml), then verifies authenticated metrics. Use a unique KIND_CLUSTER name. The test uses a self-signed metrics endpoint in the disposable cluster.
 
+CI runs Kind with Kubernetes 1.35.5 and 1.36.1. Run `make test && python3 hack/coverage.py cover.out` for the per-package coverage gates. Unit tests, envtest and manager tests contribute to a single coverage profile.
+
+Run `bash examples/integration.sh` or dispatch the Integration workflow to test real ESO generation, leader failover, concurrent rotations and a Helm configuration upgrade and rollback in an isolated cluster. Docker, Go, Kind, kubectl, Helm 3 and Python 3 are required. Optional `LOAD=1000` or `LOAD=10000` measures initial convergence against one active manager. `LOAD=sharded` distributes 10,000 contracts among ten namespace-scoped managers. Timing includes resource creation and polling. These are smoke tests for reconciliation, not production capacity estimates.
+
 ## Delivery
 
 CI checks Go versions, generated files, race tests, lint, Helm and Kind. Dependabot tracks modules, container dependencies and workflow actions. The [release workflow](.github/workflows/release.yml) runs on semantic version tags, checks for fixable high and critical vulnerabilities and publishes a signed GHCR image with a Helm package and CycloneDX SBOM. The image build targets Linux amd64. A branch push does not publish a release.

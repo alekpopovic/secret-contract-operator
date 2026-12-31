@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/pem"
+	"strconv"
 	"testing"
 	"time"
 
@@ -22,6 +23,7 @@ func TestStructured(t *testing.T) {
 	}{
 		{api.SecretKeyFormatDocker, `{"auths":{"example.org":{}}}`, true},
 		{api.SecretKeyFormatDocker, `{}`, false},
+		{api.SecretKeyFormatDocker, `{"auths":{"":null}}`, false},
 		{api.SecretKeyFormatYAML, "[]", true},
 		{api.SecretKeyFormatYAML, "---\n---", false},
 		{api.SecretKeyFormatConnection, "redis://localhost", true},
@@ -50,7 +52,7 @@ func TestPublicVerification(t *testing.T) {
 	if err != nil {
 		t.Fatal("public encoding failed")
 	}
-	settings := &api.JWTChecks{PublicKey: string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})), Audience: "service"}
+	settings := &api.JWTChecks{PublicKey: string(pem.EncodeToMemory(&pem.Block{Type: publicPEMType, Bytes: der})), Audience: "service"}
 	now := time.Now()
 	token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.RegisteredClaims{Audience: jwt.ClaimStrings{"service"}, ExpiresAt: jwt.NewNumericDate(now.Add(time.Hour))}).SignedString(priv)
 	if err != nil || !checkJWT(settings, []byte(token), now) {
@@ -59,5 +61,65 @@ func TestPublicVerification(t *testing.T) {
 	settings.Audience = "other"
 	if checkJWT(settings, []byte(token), now) {
 		t.Fatal("accepted wrong audience")
+	}
+}
+
+const exampleDomain = "example.org"
+
+func TestConstraints(t *testing.T) {
+	now := time.Now()
+	r := api.SecretKeyRule{Name: "uri", AllowedSchemes: []string{"https"}, AllowedHosts: []string{exampleDomain}}
+	for _, raw := range []string{"http://example.org", "https://other.org", "/relative"} {
+		if extraChecks(r, []byte(raw), nil, now) {
+			t.Fatal("accepted disallowed URI")
+		}
+	}
+	if !extraChecks(r, []byte("https://EXAMPLE.org"), nil, now) {
+		t.Fatal("host comparison failed")
+	}
+	r.JSONSchema = "{"
+	if extraChecks(r, nil, nil, now) || conforms("{}", nil) {
+		t.Fatal("invalid schema or input accepted")
+	}
+	r = api.SecretKeyRule{Name: "doc", Format: api.SecretKeyFormatJSON, JSONSchema: `{"type":"object"}`}
+	s := api.SecretContractSpec{RequiredKeys: []api.SecretKeyRule{r}, SecretType: "kubernetes.io/tls", Policy: &api.ValidationPolicy{}}
+	res := ValidateSecret(s, map[string][]byte{"doc": []byte("[]")}, "", now)
+	if len(res.Violations) != 2 {
+		t.Fatal("missing type or schema error")
+	}
+	for _, rule := range []api.SecretKeyRule{
+		{Format: api.SecretKeyFormatTLS, TLS: &api.TLSChecks{}},
+		{Format: api.SecretKeyFormatJWT, JWT: &api.JWTChecks{Issuer: "untrusted"}},
+	} {
+		if extraChecks(rule, nil, nil, now) {
+			t.Fatal("missing input accepted")
+		}
+	}
+	for _, data := range [][]byte{nil, []byte("a.b.c"), []byte("e30.e30.e30"), []byte("eyJhbGciOiJSUzI1NiJ9.e30.e30")} {
+		if _, ok := jwtExpiry(data); ok {
+			t.Fatal("invalid token accepted")
+		}
+	}
+	if checkJWT(&api.JWTChecks{PublicKey: "invalid"}, nil, now) {
+		t.Fatal("invalid verification key accepted")
+	}
+	if checkJWT(&api.JWTChecks{PublicKey: string(pem.EncodeToMemory(&pem.Block{Type: publicPEMType, Bytes: []byte{0}}))}, nil, now) {
+		t.Fatal("invalid public key accepted")
+	}
+	if validFormat(api.SecretKeyFormatPEM, nil) || validFormat("unsupported", nil) {
+		t.Fatal("invalid format accepted")
+	}
+}
+
+func TestPatternCacheBounds(t *testing.T) {
+	for i := range 300 {
+		if matched, err := cachedMatch("^"+strconv.Itoa(i)+"$", nil); err != nil || matched {
+			t.Fatal("unexpected pattern result")
+		}
+	}
+	patterns.Lock()
+	defer patterns.Unlock()
+	if len(patterns.entries) > 256 {
+		t.Fatal("unbounded cache")
 	}
 }

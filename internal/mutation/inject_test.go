@@ -46,3 +46,11 @@ func TestAdditiveInjection(t *testing.T) {
 		})
 	}
 }
+
+func TestUnsupportedInjection(t *testing.T) {
+	p := core.PodSpec{Containers: []core.Container{{}}}
+	s := api.SecretContractSpec{Injection: &api.InjectionPolicy{Enabled: true, Managed: true, Mode: api.SecretInjectionModeVolume}}
+	if Inject(&p, s) {
+		t.Fatal("unexpected volume mutation")
+	}
+}

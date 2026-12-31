@@ -15,17 +15,18 @@ import (
 	"github.com/alekpopovic/secret-contract-operator/internal/contract"
 )
 
-func main() {
-	if len(os.Args) != 2 {
+func main() { os.Exit(run(os.Args, os.Stdin, os.Stdout)) }
+func run(args []string, stdin io.Reader, out io.Writer) int {
+	if len(args) != 2 {
 		fmt.Fprintln(os.Stderr, "usage: contract-check CONTRACT.yaml < SECRET.json")
-		os.Exit(2)
+		return 2
 	}
-	rules, err := os.ReadFile(os.Args[1])
+	rules, err := os.ReadFile(args[1])
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Cannot read contract")
-		os.Exit(2)
+		return 2
 	}
-	os.Exit(check(rules, os.Stdin, os.Stdout))
+	return check(rules, stdin, out)
 }
 
 func check(rules []byte, input io.Reader, out io.Writer) int {

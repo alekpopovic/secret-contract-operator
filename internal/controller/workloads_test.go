@@ -55,3 +55,21 @@ func TestRemoteScope(t *testing.T) {
 		t.Fatal("remote workload allowed")
 	}
 }
+
+func TestProjectedKeys(t *testing.T) {
+	spec := api.SecretContractSpec{SecretRef: api.LocalSecretReference{Name: "db"}, RequiredKeys: []api.SecretKeyRule{{Name: testKey}}}
+	pod := core.PodSpec{Containers: []core.Container{{Name: testApp, VolumeMounts: []core.VolumeMount{{Name: "cfg"}}}}}
+	projection := &core.SecretProjection{Name: "db", Items: []core.KeyToPath{{Key: testKey, Path: "file"}}}
+	pod.Volumes = []core.Volume{{Name: "cfg", Projected: &core.ProjectedVolumeSource{Sources: []core.VolumeProjection{{Secret: projection}}}}}
+	if checkPod(&pod, spec) != configured {
+		t.Fatal("mounted projection ignored")
+	}
+	projection.Items[0].Key = "unused-key"
+	if checkPod(&pod, spec) != "KeyReferenceMissing" {
+		t.Fatal("incorrect projection accepted")
+	}
+	spec.Injection = &api.InjectionPolicy{Enabled: true, ContainerName: "absent"}
+	if checkPod(&pod, spec) != "ContainerMissing" {
+		t.Fatal("missing container accepted")
+	}
+}

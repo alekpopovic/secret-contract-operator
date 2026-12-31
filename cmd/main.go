@@ -17,9 +17,12 @@ limitations under the License.
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"flag"
 	"os"
+
+	"k8s.io/client-go/rest"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -55,49 +58,55 @@ func init() {
 	// +kubebuilder:scaffold:scheme
 }
 
-// nolint:gocyclo
 func main() {
-	disablePatterns := flag.Bool("disable-patterns", false, "Reject regex checks")
+	os.Exit(run(ctrl.SetupSignalHandler(), flag.CommandLine, os.Args[1:], ctrl.GetConfigOrDie))
+}
+
+//nolint:gocyclo
+func run(ctx context.Context, fs *flag.FlagSet, args []string, config func() *rest.Config) int {
+	disablePatterns := fs.Bool("disable-patterns", false, "Reject regex checks")
 	grants := map[string]bool{}
-	flag.Func("allow-secret-read", "Contract namespace/source namespace/Secret name", func(value string) error {
+	fs.Func("allow-secret-read", "Contract namespace/source namespace/Secret name", func(value string) error {
 		grants[value] = true
 		return nil
 	})
 	var namespace string
 	var workers int
-	flag.StringVar(&namespace, "watch-namespace", "", "Restrict watches to one namespace")
-	flag.IntVar(&workers, "workers", 2, "Concurrent reconciliations (1 to 32)")
+	fs.StringVar(&namespace, "watch-namespace", "", "Restrict watches to one namespace")
+	fs.IntVar(&workers, "workers", 2, "Concurrent reconciliations (1 to 32)")
 	var metricsAddr string
 	var metricsCertPath, metricsCertName, metricsCertKey string
 	var webhookCertPath, webhookCertName, webhookCertKey string
 	var enableLeaderElection, allowMutation bool
-	flag.BoolVar(&allowMutation, "allow-workload-mutation", false, "Permit opt-in workload patches")
+	fs.BoolVar(&allowMutation, "allow-workload-mutation", false, "Permit opt-in workload patches")
 	var probeAddr string
 	var secureMetrics bool
 	var enableHTTP2 bool
 	var tlsOpts []func(*tls.Config)
-	flag.StringVar(&metricsAddr, "metrics-bind-address", "0", "The address the metrics endpoint binds to. "+
+	fs.StringVar(&metricsAddr, "metrics-bind-address", "0", "The address the metrics endpoint binds to. "+
 		"Use :8443 for HTTPS or :8080 for HTTP, or leave as 0 to disable the metrics service.")
-	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
-	flag.BoolVar(&enableLeaderElection, "leader-elect", false,
+	fs.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
+	fs.BoolVar(&enableLeaderElection, "leader-elect", false,
 		"Enable leader election for controller manager. "+
 			"Enabling this will ensure there is only one active controller manager.")
-	flag.BoolVar(&secureMetrics, "metrics-secure", true,
+	fs.BoolVar(&secureMetrics, "metrics-secure", true,
 		"If set, the metrics endpoint is served securely via HTTPS. Use --metrics-secure=false to use HTTP instead.")
-	flag.StringVar(&webhookCertPath, "webhook-cert-path", "", "The directory that contains the webhook certificate.")
-	flag.StringVar(&webhookCertName, "webhook-cert-name", "tls.crt", "The name of the webhook certificate file.")
-	flag.StringVar(&webhookCertKey, "webhook-cert-key", "tls.key", "The name of the webhook key file.")
-	flag.StringVar(&metricsCertPath, "metrics-cert-path", "",
+	fs.StringVar(&webhookCertPath, "webhook-cert-path", "", "The directory that contains the webhook certificate.")
+	fs.StringVar(&webhookCertName, "webhook-cert-name", "tls.crt", "The name of the webhook certificate file.")
+	fs.StringVar(&webhookCertKey, "webhook-cert-key", "tls.key", "The name of the webhook key file.")
+	fs.StringVar(&metricsCertPath, "metrics-cert-path", "",
 		"The directory that contains the metrics server certificate.")
-	flag.StringVar(&metricsCertName, "metrics-cert-name", "tls.crt", "The name of the metrics server certificate file.")
-	flag.StringVar(&metricsCertKey, "metrics-cert-key", "tls.key", "The name of the metrics server key file.")
-	flag.BoolVar(&enableHTTP2, "enable-http2", false,
+	fs.StringVar(&metricsCertName, "metrics-cert-name", "tls.crt", "The name of the metrics server certificate file.")
+	fs.StringVar(&metricsCertKey, "metrics-cert-key", "tls.key", "The name of the metrics server key file.")
+	fs.BoolVar(&enableHTTP2, "enable-http2", false,
 		"If set, HTTP/2 will be enabled for the metrics and webhook servers")
 	opts := zap.Options{
 		Development: false,
 	}
-	opts.BindFlags(flag.CommandLine)
-	flag.Parse()
+	opts.BindFlags(fs)
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
 
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
 
@@ -171,12 +180,12 @@ func main() {
 	cacheOptions := cache.Options{ReaderFailOnMissingInformer: true}
 	if workers < 1 || workers > 32 || (namespace != "" && len(validation.IsDNS1123Label(namespace)) != 0) {
 		setupLog.Error(nil, "Invalid workers or watch namespace")
-		os.Exit(2)
+		return 2
 	}
 	if namespace != "" {
 		cacheOptions.DefaultNamespaces = map[string]cache.Config{namespace: {}}
 	}
-	cfg := ctrl.GetConfigOrDie()
+	cfg := config()
 	cfg.QPS = 20
 	cfg.Burst = 40
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
@@ -201,7 +210,7 @@ func main() {
 	})
 	if err != nil {
 		setupLog.Error(err, "Failed to start manager")
-		os.Exit(1)
+		return 1
 	}
 
 	reconciler := &controller.SecretContractReconciler{
@@ -218,22 +227,23 @@ func main() {
 	}
 	if err := reconciler.SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "secretcontract")
-		os.Exit(1)
+		return 1
 	}
 	// +kubebuilder:scaffold:builder
 
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
 		setupLog.Error(err, "Failed to set up health check")
-		os.Exit(1)
+		return 1
 	}
 	if err := mgr.AddReadyzCheck("readyz", healthz.Ping); err != nil {
 		setupLog.Error(err, "Failed to set up ready check")
-		os.Exit(1)
+		return 1
 	}
 
 	setupLog.Info("Starting manager")
-	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
+	if err := mgr.Start(ctx); err != nil {
 		setupLog.Error(err, "Failed to run manager")
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }

@@ -169,6 +169,9 @@ var _ = Describe("Manager", Ordered, func() {
 				g.Expect(output).To(Equal("Running"), "Incorrect controller-manager pod status")
 			}
 			Eventually(verifyControllerUp).Should(Succeed())
+			_, err := utils.Run(exec.Command("kubectl", "wait", "-n", namespace, "--timeout=120s",
+				"--for=condition=Ready", "pod/"+controllerPodName))
+			Expect(err).NotTo(HaveOccurred())
 		})
 
 		It("tracks creation, deletion and recreation via the Secret watch", func() {

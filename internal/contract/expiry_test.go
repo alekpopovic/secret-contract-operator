@@ -29,7 +29,7 @@ func TestExpiry(t *testing.T) {
 	enc := base64.RawURLEncoding.EncodeToString
 	token := enc([]byte(`{"alg":"EdDSA"}`)) + "." + enc([]byte(`{"exp":1700003600}`)) + "." + enc(pub)
 	for format, b := range map[api.SecretKeyFormat][]byte{
-		api.SecretKeyFormatTLS: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}),
+		api.SecretKeyFormatTLS: pem.EncodeToMemory(&pem.Block{Type: certificatePEMType, Bytes: der}),
 		api.SecretKeyFormatJWT: []byte(token),
 	} {
 		rule := api.SecretKeyRule{Name: "INPUT", Format: format, WarnBefore: &metav1.Duration{Duration: time.Minute}}
@@ -47,3 +47,62 @@ func TestExpiry(t *testing.T) {
 		}
 	}
 }
+
+func TestChainAndPair(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal("generation failed")
+	}
+	now := time.Now()
+	cert := &x509.Certificate{SerialNumber: big.NewInt(42), DNSNames: []string{exampleDomain}, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Hour), IsCA: true, BasicConstraintsValid: true}
+	der, err := x509.CreateCertificate(rand.Reader, cert, cert, pub, priv)
+	if err != nil {
+		t.Fatal("certificate generation failed")
+	}
+	key, err := x509.MarshalPKCS8PrivateKey(priv)
+	if err != nil {
+		t.Fatal("key encoding failed")
+	}
+	b := pem.EncodeToMemory(&pem.Block{Type: certificatePEMType, Bytes: der})
+	data := map[string][]byte{"ca": b, "pk": pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key})}
+	p := &api.TLSChecks{Hostname: exampleDomain, CAKey: "ca", PrivateKey: "pk"}
+	if !checkTLS(p, b, data, now) {
+		t.Fatal("chain rejected")
+	}
+	if !checkTLS(&api.TLSChecks{Hostname: exampleDomain}, b, nil, now) {
+		t.Fatal("hostname verification failed")
+	}
+	var result Result
+	if result.expiry(api.SecretKeyRule{Format: api.SecretKeyFormatTLS}, b, cert.NotBefore.Truncate(time.Second).Add(-time.Minute)) != "NotYetValid" || result.Next != time.Minute {
+		t.Fatal("start boundary missed")
+	}
+	p.Hostname = "wrong.example.org"
+	if checkTLS(p, b, data, now) {
+		t.Fatal("invalid host allowed")
+	}
+	p.Hostname = ""
+	delete(data, "pk")
+	if checkTLS(p, b, data, now) {
+		t.Fatal("missing key allowed")
+	}
+	p.PrivateKey = ""
+	delete(data, "ca")
+	if checkTLS(p, b, data, now) {
+		t.Fatal("missing CA allowed")
+	}
+}
+
+func TestInvalidCertificateEncoding(t *testing.T) {
+	now := time.Now().Truncate(time.Second)
+	rule := api.SecretKeyRule{Format: api.SecretKeyFormatTLS}
+	var result Result
+	for _, kind := range []string{certificatePEMType, publicPEMType} {
+		input := pem.EncodeToMemory(&pem.Block{Type: kind, Bytes: make([]byte, 4)})
+		if result.expiry(rule, input, now) != invalidCertificate {
+			t.Fatal("malformed certificate accepted")
+		}
+	}
+}
+
+const certificatePEMType = "CERTIFICATE"
+const publicPEMType = "PUBLIC KEY"

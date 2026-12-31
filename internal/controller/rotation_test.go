@@ -84,3 +84,26 @@ func TestIndependentAnnotations(t *testing.T) {
 		}
 	}
 }
+
+func TestMutationBoundaries(t *testing.T) {
+	d := &apps.Deployment{Name: "api"}
+	d.Spec.Template.Spec.Containers = []core.Container{{Name: "target"}}
+	r := SecretContractReconciler{AllowMutation: true}
+	spec := api.SecretContractSpec{SecretRef: api.LocalSecretReference{Name: "db"}}
+	run := func() string {
+		return r.apply(t.Context(), spec, &api.WorkloadContractStatus{}, d, &d.Spec.Template, "1")
+	}
+	if run() != "ConsentRequired" {
+		t.Fatal("missing consent")
+	}
+	d.Annotations = map[string]string{consent: spec.SecretRef.Name}
+	if run() != "ReferenceMissing" {
+		t.Fatal("missing reference")
+	}
+	spec.Injection = &api.InjectionPolicy{Enabled: true, Managed: true, Mode: api.SecretInjectionModeEnvVars}
+	spec.RequiredKeys = []api.SecretKeyRule{{Name: testKey}}
+	d.Spec.Template.Spec.Containers[0].Env = []core.EnvVar{{Name: testKey}}
+	if run() != "InjectionConflict" {
+		t.Fatal("conflict ignored")
+	}
+}

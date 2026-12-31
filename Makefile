@@ -69,10 +69,11 @@ vet: ## Run go vet against code.
 
 .PHONY: test
 test: manifests generate fmt vet setup-envtest ## Run tests.
-	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test $$(go list ./... | grep -v /e2e) -coverprofile cover.out
+	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test -coverpkg=./cmd/...,./internal/... $$(go list ./... | grep -v /e2e) -coverprofile cover.out
 
 # Use an isolated kubeconfig, and never adopt or tear down an existing cluster.
 KIND_CLUSTER ?= secret-contract-operator-test-e2e
+KIND_NODE_IMAGE ?= kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
 .PHONY: setup-test-e2e
 setup-test-e2e: ## Set up a Kind cluster for e2e tests if it does not exist
 	@command -v $(KIND) >/dev/null 2>&1 || { \
@@ -92,7 +93,7 @@ test-e2e: manifests generate fmt vet ## Run end-to-end tests in a disposable Kin
 	@set -eu; \
 	tmpdir=$$(mktemp -d); export KUBECONFIG="$$tmpdir/config"; \
 	trap 'rm -rf "$$tmpdir"' EXIT; \
-	$(KIND) create cluster --name "$(KIND_CLUSTER)"; \
+	$(KIND) create cluster --image "$(KIND_NODE_IMAGE)" --name "$(KIND_CLUSTER)"; \
 	trap '$(KIND) delete cluster --name "$(KIND_CLUSTER)"; rm -rf "$$tmpdir"' EXIT; \
 	KIND=$(KIND) KIND_CLUSTER=$(KIND_CLUSTER) CERT_MANAGER_INSTALL_SKIP=true \
 	go test -count=1 -tags=e2e ./test/e2e/ -v -ginkgo.v

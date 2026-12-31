@@ -1,0 +1,29 @@
+name: Integration
+on:
+  workflow_dispatch:
+    inputs:
+      load:
+        description: Contracts per manager or sharded across ten managers
+        type: choice
+        default: none
+        options: [none, '1000', '10000', sharded]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417
+        with:
+          go-version-file: go.mod
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
+        with:
+          version: v3.15.3
+      - run: go install sigs.k8s.io/kind@v0.32.0
+      - run: bash examples/integration.sh
+        env:
+          LOAD: ${{ inputs.load }}

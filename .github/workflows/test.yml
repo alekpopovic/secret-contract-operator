@@ -39,6 +39,8 @@ jobs:
           go mod tidy
           go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
           make test
+          python3 hack/coverage.py cover.out
+          go test ./internal/contract -run "^$" -fuzz=FuzzFormats -fuzztime=10s
           git diff --exit-code
           go test -race ./internal/...
           helm lint charts/secret-contract-operator
