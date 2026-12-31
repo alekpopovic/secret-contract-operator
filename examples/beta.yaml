@@ -1,0 +1,21 @@
+apiVersion: secrets.platform.io/v1beta1
+kind: SecretContractTemplate
+metadata: {name: database}
+spec:
+  requiredKeys:
+    - {name: DATABASE_URL, format: URI}
+---
+apiVersion: secrets.platform.io/v1beta1
+kind: SecretContractPolicy
+metadata: {name: strict}
+spec:
+  failIfKeyEmpty: true
+  failIfSecretMissing: true
+---
+apiVersion: secrets.platform.io/v1beta1
+kind: SecretContract
+metadata: {name: checkout}
+spec:
+  templateRef: {name: database}
+  policyRef: {name: strict}
+  secretRef: {name: checkout}

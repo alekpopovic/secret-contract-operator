@@ -39,13 +39,13 @@ webhooks:
     rules:
       - operations: [CREATE, UPDATE]
         apiGroups: [secrets.platform.io]
-        apiVersions: [v1alpha1]
+        apiVersions: [v1alpha1, v1beta1]
         resources: [secretcontracts, secretcontracttemplates, secretcontractpolicies]
         scope: Namespaced
       {{- if not .Values.namespaced }}
       - operations: [CREATE, UPDATE]
         apiGroups: [secrets.platform.io]
-        apiVersions: [v1alpha1]
+        apiVersions: [v1alpha1, v1beta1]
         resources: [clustersecretcontracttemplates]
         scope: Cluster
       {{- end }}

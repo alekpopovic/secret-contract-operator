@@ -81,7 +81,7 @@ func TestDependencyStates(t *testing.T) {
 	if len(r.requests(t.Context(), c)) != 1 || len(r.lookup(t.Context(), dependencyIndex, "DaemonSet/"+testNS+"/"+testApp)) != 1 {
 		t.Fatal("index mismatch")
 	}
-	if !r.resolve(t.Context(), c) || r.resolve(t.Context(), c) {
+	if r.resolve(t.Context(), c) != "" || r.resolve(t.Context(), c) != "RuleConflict" {
 		t.Fatal("template conflict handling")
 	}
 	if !r.workloads(t.Context(), c, &api.SecretContractStatus{}, "") || c.Status.WorkloadStatuses[0].Reason != missingResource {

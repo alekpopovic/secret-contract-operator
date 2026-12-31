@@ -2,7 +2,7 @@
 
 A Kubernetes Secret can exist while an application is missing a required key. A `SecretContract` describes what the application needs. The operator checks those requirements and reports a `Ready` condition that a deployment pipeline can wait for.
 
-The API is `secrets.platform.io/v1alpha1`. Start in a dedicated development namespace. The controller reads Secrets, so access to its service account and permission to author rules are sensitive. It never writes Secret contents. Your existing provider remains responsible for creating and rotating credentials.
+The [API versions](compatibility.md) are `secrets.platform.io/v1beta1` and `v1alpha1`. Start in a dedicated development namespace. The controller reads Secrets, so access to its service account and permission to author rules are sensitive. It never writes Secret contents. Your existing provider remains responsible for creating and rotating credentials.
 
 ## First check
 

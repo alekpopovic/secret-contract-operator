@@ -57,13 +57,13 @@ func TestReferencesResolved(t *testing.T) {
 	c := &api.SecretContract{Namespace: testNS}
 	c.Spec.TemplateRef = &api.TemplateReference{Name: obj.Name}
 	c.Spec.PolicyRef = &api.PolicyReference{Name: policy.Name}
-	if !r.resolve(t.Context(), c) || c.Spec.Policy == nil || len(c.Spec.RequiredKeys) != 1 {
+	if r.resolve(t.Context(), c) != "" || c.Spec.Policy == nil || len(c.Spec.RequiredKeys) != 1 {
 		t.Fatal("missing resolved rules")
 	}
 	c.Spec.Policy = nil
 	c.Spec.RequiredKeys = nil
 	c.Namespace = "other"
-	if r.resolve(t.Context(), c) {
+	if r.resolve(t.Context(), c) == "" {
 		t.Fatal("namespace isolation failed")
 	}
 }

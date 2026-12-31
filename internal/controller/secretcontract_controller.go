@@ -83,8 +83,12 @@ func (r *SecretContractReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		// Keep the previous rollout baseline while reads or shared rules are unavailable.
 		c.Status.WorkloadStatuses = old.WorkloadStatuses
 	}
-	if allowed && !r.resolve(ctx, c) {
-		condition(c, api.SecretContractReady, false, "Satisfied", "RulesUnavailable")
+	var reason string
+	if allowed {
+		reason = r.resolve(ctx, c)
+	}
+	if reason != "" {
+		condition(c, api.SecretContractReady, false, "Satisfied", reason)
 		return r.finish(ctx, c, old, time.Minute, observation{})
 	}
 	if !allowed || !r.permittedRules(c) {

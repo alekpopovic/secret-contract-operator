@@ -28,6 +28,7 @@ type TemplateSpec struct {
 }
 
 // +kubebuilder:object:root=true
+// +kubebuilder:storageversion
 type SecretContractTemplate struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -45,6 +46,7 @@ func init() { SchemeBuilder.Register(&SecretContractTemplate{}, &SecretContractT
 
 // +kubebuilder:resource:scope=Cluster
 // +kubebuilder:object:root=true
+// +kubebuilder:storageversion
 type ClusterSecretContractTemplate struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -63,6 +65,7 @@ func init() {
 }
 
 // +kubebuilder:object:root=true
+// +kubebuilder:storageversion
 type SecretContractPolicy struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

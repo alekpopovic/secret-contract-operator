@@ -15,7 +15,7 @@ kubectl -n apps get lease 75092368.platform.io
 | --- | --- |
 | Missing or stale status | Confirm the selected namespace, Lease holder, CRDs and permission to update the status subresource. Check controller queue depth and API throttling. |
 | `ReferenceDenied` | Check the exact namespace grant and whether regex or JSON Schema rules are allowed. Inspect the selected template too. Remote references cannot use ESO or workloads. |
-| `RulesUnavailable` | Confirm that the template and policy exist and the manager can read them. Remove conflicting inline fields. A namespaced Role does not grant cluster template access. |
+| `RuleConflict`, `TemplateMissing`, `PolicyMissing`, `TemplateForbidden` or `PolicyForbidden` | Confirm that the template and policy exist and the manager can read them. Remove conflicting inline fields. A namespaced Role does not grant cluster template access. |
 | `ReadFailed` | Check API connectivity and read permission with the controller identity. A read outage can leave the previous workload baseline in status. |
 | `SecretMissing` | Verify the producer, target name and namespace. Check whether policy intentionally allows absence. |
 | `ValidationFailed` | Use key names and rule names from `status.violations`. Check byte lengths, key spelling and format settings with the producer. |

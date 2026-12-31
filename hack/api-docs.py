@@ -60,11 +60,14 @@ def render():
     if not specs:
         raise RuntimeError("No CRDs found")
     for spec in sorted(specs, key=lambda item: (item["names"]["kind"] != "SecretContract", item["names"]["kind"])):
+        schemas = [v["schema"] for v in spec["versions"] if v["served"]]
+        if any(schema != schemas[0] for schema in schemas):
+            raise RuntimeError("Schema drift requires explicit conversion")
         for version in spec["versions"]:
             if not version["served"]:
                 continue
             yield ""
-            yield f'## {spec["names"]["kind"]}'
+            yield f'## {spec["names"]["kind"]} {version["name"]}'
             yield ""
             yield f'`{spec["group"]}/{version["name"]}` · {spec["scope"]} · `{spec["names"]["plural"]}`'
             yield ""

@@ -81,6 +81,8 @@ const (
 // +kubebuilder:validation:XValidation:rule="!has(self.policy) || !has(self.policy.requireExternalSecretReady) || !self.policy.requireExternalSecretReady || has(self.externalSecretRef)",message="externalSecretRef required"
 // +kubebuilder:validation:XValidation:rule="!has(self.rotation) || !has(self.rotation.restartOnChange) || !self.rotation.restartOnChange || (has(self.workloadRefs) && size(self.workloadRefs)>0)",message="restart requires workloadRefs"
 // +kubebuilder:validation:XValidation:rule="!has(self.injection) || !has(self.injection.managed) || !self.injection.managed || (self.injection.enabled && self.injection.mode in ['EnvVars','EnvFrom'] && has(self.workloadRefs) && size(self.workloadRefs)>0)",message="managed injection requires enabled EnvVars or EnvFrom and workloadRefs"
+// +kubebuilder:validation:XValidation:rule="!has(self.templateRef) || !has(self.requiredKeys) || size(self.requiredKeys) == 0",message="templateRef and inline requiredKeys cannot be combined"
+// +kubebuilder:validation:XValidation:rule="!has(self.policyRef) || !has(self.policy)",message="policyRef and inline policy cannot be combined"
 type SecretContractSpec struct {
 	// Select a shared key rule set instead of inline requiredKeys.
 	// +optional
@@ -440,6 +442,7 @@ type WorkloadContractStatus struct {
 }
 
 // +kubebuilder:object:root=true
+// +kubebuilder:storageversion
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:shortName=scn
 // +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="Ready")].status`

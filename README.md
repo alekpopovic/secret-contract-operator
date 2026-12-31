@@ -42,7 +42,7 @@ flowchart LR
   R --> O[Events and metrics]
 ```
 
-The API is v1alpha1. Use a dedicated namespace while evaluating changes. See [how reconciliation works](docs/architecture.md), [security boundaries](SECURITY.md) and [contribution and release instructions](CONTRIBUTING.md).
+The API serves v1beta1 and v1alpha1, with v1alpha1 storage. See [compatibility](docs/compatibility.md) and the [beta example](examples/beta.yaml). Use a dedicated namespace while evaluating changes. See [how reconciliation works](docs/architecture.md), [security boundaries](SECURITY.md) and [contribution and release instructions](CONTRIBUTING.md).
 
 ## Run locally
 
@@ -173,7 +173,7 @@ TLS checks support hostname, matching privateKey by key name and optional chain 
 
 ## Shared API rules
 
-Use [namespaced templates and policies](examples/templates.yaml) or a [cluster template](examples/cluster-template.yaml). TemplateRef replaces inline requiredKeys and policyRef replaces inline policy. Supplying both forms or referencing unavailable objects results in RulesUnavailable. Updates are checked within the next scheduled minute. The offline CLI requires inline rules.
+Use [namespaced templates and policies](examples/templates.yaml) or a [cluster template](examples/cluster-template.yaml). TemplateRef replaces inline requiredKeys and policyRef replaces inline policy. CEL rejects conflicting definitions. Missing, forbidden, terminating or unreadable dependencies produce separate Template or Policy reasons. Updates are checked within the next scheduled minute. The offline CLI requires inline rules.
 
 A namespace Role cannot grant cluster template access. Explicitly bind a ClusterRole with get on selected clustersecretcontracttemplates via resourceNames, or use the cluster-wide installation. Restrict template editors like contract authors. The Go type for inline policy is now ValidationPolicy. The YAML policy fields are unchanged.
 

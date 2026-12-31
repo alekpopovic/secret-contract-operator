@@ -12,6 +12,7 @@ import (
 	"sigs.k8s.io/yaml"
 
 	api "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
+	beta "github.com/alekpopovic/secret-contract-operator/api/v1beta1"
 	"github.com/alekpopovic/secret-contract-operator/internal/contract"
 )
 
@@ -36,7 +37,8 @@ func check(rules []byte, input io.Reader, out io.Writer) int {
 	raw, err := io.ReadAll(io.LimitReader(input, maxSize+1))
 	if err != nil || len(raw) > maxSize || yaml.UnmarshalStrict(rules, &c) != nil ||
 		c.Spec.TemplateRef != nil || c.Spec.PolicyRef != nil ||
-		c.Kind != "SecretContract" || c.APIVersion != api.GroupVersion.String() || json.Unmarshal(raw, &s) != nil ||
+		c.Kind != "SecretContract" || (c.APIVersion != api.GroupVersion.String() &&
+		c.APIVersion != beta.GroupVersion.String()) || json.Unmarshal(raw, &s) != nil ||
 		s.Kind != "Secret" || s.APIVersion != "v1" || s.Name == "" || s.Name != c.Spec.SecretRef.Name ||
 		(c.Spec.SecretRef.Namespace != "" && c.Spec.SecretRef.Namespace != s.Namespace) ||
 		(c.Spec.SecretRef.Namespace == "" && c.Namespace != "" && c.Namespace != s.Namespace) {
