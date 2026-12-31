@@ -43,3 +43,5 @@ preferredAntiAffinity: true
 affinity: {}
 # The chart supplies the release label selector for each constraint.
 topologySpreadConstraints: []
+requireSignedJWT: false
+mutationResourceNames: []

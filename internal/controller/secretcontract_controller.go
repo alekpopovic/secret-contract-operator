@@ -46,12 +46,13 @@ import (
 
 type SecretContractReconciler struct {
 	client.Client
-	Grants          map[string]bool
-	AllowMutation   bool
-	DisablePatterns bool
-	Workers         int
-	Reader          client.Reader
-	Recorder        events.EventRecorder
+	Grants           map[string]bool
+	AllowMutation    bool
+	DisablePatterns  bool
+	RequireSignedJWT bool
+	Workers          int
+	Reader           client.Reader
+	Recorder         events.EventRecorder
 }
 
 // +kubebuilder:rbac:groups=secrets.platform.io,resources=secretcontracts,verbs=get;list;watch

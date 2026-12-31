@@ -40,6 +40,13 @@ webhooks:
       - operations: [CREATE, UPDATE]
         apiGroups: [secrets.platform.io]
         apiVersions: [v1alpha1]
-        resources: [secretcontracts]
+        resources: [secretcontracts, secretcontracttemplates, secretcontractpolicies]
         scope: Namespaced
+      {{- if not .Values.namespaced }}
+      - operations: [CREATE, UPDATE]
+        apiGroups: [secrets.platform.io]
+        apiVersions: [v1alpha1]
+        resources: [clustersecretcontracttemplates]
+        scope: Cluster
+      {{- end }}
 {{- end }}

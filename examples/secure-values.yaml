@@ -6,3 +6,6 @@ admission:
   enabled: true
   tlsSecret: contract-webhook-tls
   clusterIssuer: internal-ca
+requireSignedJWT: true
+# This list applies only when mutation is explicitly enabled.
+mutationResourceNames: [webapp]

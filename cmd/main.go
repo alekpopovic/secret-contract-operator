@@ -19,8 +19,10 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"flag"
 	"os"
+	"strings"
 
 	"k8s.io/client-go/rest"
 
@@ -64,13 +66,21 @@ func main() {
 
 //nolint:gocyclo
 func run(ctx context.Context, fs *flag.FlagSet, args []string, config func() *rest.Config) int {
+	requireSignedJWT := fs.Bool("require-signed-jwt", false, "Require a pinned verification key on every JWT rule")
 	disablePatterns := fs.Bool("disable-patterns", false, "Reject regex checks")
+	var namespace string
 	grants := map[string]bool{}
 	fs.Func("allow-secret-read", "Contract namespace/source namespace/Secret name", func(value string) error {
+		parts := strings.Split(value, "/")
+		if len(parts) != 3 || len(validation.IsDNS1123Label(parts[0])) > 0 ||
+			len(validation.IsDNS1123Label(parts[1])) > 0 ||
+			len(validation.IsDNS1123Subdomain(parts[2])) > 0 || parts[0] == parts[1] {
+			return errors.New("expected distinct contract and source namespaces followed by a Secret name")
+		}
+
 		grants[value] = true
 		return nil
 	})
-	var namespace string
 	var workers int
 	fs.StringVar(&namespace, "watch-namespace", "", "Restrict watches to one namespace")
 	fs.IntVar(&workers, "workers", 2, "Concurrent reconciliations (1 to 32)")
@@ -108,6 +118,11 @@ func run(ctx context.Context, fs *flag.FlagSet, args []string, config func() *re
 		return 2
 	}
 
+	for grant := range grants {
+		if namespace != "" && !strings.HasPrefix(grant, namespace+"/") {
+			return 2
+		}
+	}
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
 
 	// if the enable-http2 flag is false (the default), http/2 should be disabled
@@ -214,13 +229,14 @@ func run(ctx context.Context, fs *flag.FlagSet, args []string, config func() *re
 	}
 
 	reconciler := &controller.SecretContractReconciler{
-		Client:          mgr.GetClient(),
-		AllowMutation:   allowMutation,
-		DisablePatterns: *disablePatterns,
-		Workers:         workers,
-		Grants:          grants,
-		Reader:          mgr.GetAPIReader(),
-		Recorder:        mgr.GetEventRecorder("secret-contract-operator"),
+		Client:           mgr.GetClient(),
+		AllowMutation:    allowMutation,
+		DisablePatterns:  *disablePatterns,
+		RequireSignedJWT: *requireSignedJWT,
+		Workers:          workers,
+		Grants:           grants,
+		Reader:           mgr.GetAPIReader(),
+		Recorder:         mgr.GetEventRecorder("secret-contract-operator"),
 	}
 	if webhookCertPath != "" {
 		mgr.GetWebhookServer().Register("/validate", &admission.Webhook{Handler: admission.HandlerFunc(reconciler.Admit)})

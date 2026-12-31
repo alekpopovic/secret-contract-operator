@@ -18,6 +18,8 @@
         "pullPolicy": {"enum": ["Always", "IfNotPresent", "Never"]}
       }
     },
+    "requireSignedJWT": {"type": "boolean"},
+    "mutationResourceNames": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/definitions/name"}},
     "replicaCount": {"type": "integer", "minimum": 1},
     "workers": {"type": "integer", "minimum": 1, "maximum": 32},
     "namespaced": {"$ref": "#/definitions/switch"},

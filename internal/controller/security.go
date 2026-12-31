@@ -31,6 +31,9 @@ func safeError(err error) error {
 func (r *SecretContractReconciler) permittedRules(c *api.SecretContract) bool {
 	remote := c.Spec.SecretRef.Namespace != "" && c.Spec.SecretRef.Namespace != c.Namespace
 	for _, rule := range c.Spec.RequiredKeys {
+		if r.RequireSignedJWT && rule.Format == api.SecretKeyFormatJWT && (rule.JWT == nil || strings.TrimSpace(rule.JWT.PublicKey) == "") {
+			return false
+		}
 		if (rule.Pattern != "" || rule.JSONSchema != "") && (remote || r.DisablePatterns) {
 			return false
 		}

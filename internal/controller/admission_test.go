@@ -69,3 +69,28 @@ func TestInvalidAdmission(t *testing.T) {
 		t.Fatal("unauthorized read accepted")
 	}
 }
+
+func TestSharedRuleAdmission(t *testing.T) {
+	const localTemplate = "SecretContractTemplate"
+	r := SecretContractReconciler{RequireSignedJWT: true}
+	req := admission.Request{}
+	req.Kind.Group = api.GroupVersion.Group
+	for _, tc := range []struct {
+		kind, body string
+		allowed    bool
+	}{
+		{localTemplate, `{"spec":{"requiredKeys":[{"name":"K","pattern":"["}]}}`, false},
+		{"ClusterSecretContractTemplate", `{"spec":{"requiredKeys":[{"name":"K","format":"JWT"}]}}`, false},
+		{localTemplate, `{"spec":{"requiredKeys":[{"name":"K","jsonSchema":"{}"}]}}`, true},
+		{localTemplate, `{"spec":{}}`, false},
+		{"SecretContractPolicy", `{"spec":{"failIfKeyEmpty":true}}`, true},
+		{"SecretContractPolicy", `{"spec":{"failIfKeyEmpty":[]}}`, false},
+		{"Secret", "{}", false},
+	} {
+		req.Kind.Kind = tc.kind
+		req.Object.Raw = []byte(tc.body)
+		if r.Admit(t.Context(), req).Allowed != tc.allowed {
+			t.Fatal("unexpected shared rule decision")
+		}
+	}
+}

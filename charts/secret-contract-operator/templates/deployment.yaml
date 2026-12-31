@@ -59,6 +59,9 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - --leader-elect
+            {{- if .Values.requireSignedJWT }}
+            - --require-signed-jwt
+            {{- end }}
             {{- if .Values.disablePatterns }}
             - --disable-patterns
             {{- end }}

@@ -68,3 +68,12 @@ func TestManager(t *testing.T) {
 		t.Fatal("manager shutdown failed")
 	}
 }
+
+func TestGrantScope(t *testing.T) {
+	for _, s := range []string{"bad", "apps/apps/db", "other/source/db"} {
+		if run(t.Context(), flag.NewFlagSet("scope", flag.ContinueOnError),
+			[]string{"--allow-secret-read=" + s, "--watch-namespace=apps"}, nil) != 2 {
+			t.Fatal("grant accepted")
+		}
+	}
+}

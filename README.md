@@ -184,3 +184,9 @@ Read the [changelog](CHANGELOG.md), [roadmap](ROADMAP.md) and [architecture deci
 ### Status conflicts and recovery
 
 A status conflict schedules a fresh evaluation after one to two seconds. Readiness, expiry and last success metrics reflect the last accepted or unchanged status. Rejected static references recheck every ten minutes to distinguish rejection from a stalled controller. A workload consent change triggers a check even when its generation stays the same.
+
+### Restricted validation
+
+`--require-signed-jwt` (Helm `requireSignedJWT`) rejects JWT rules without a pinned public key. Configure only trusted keys. Admission covers namespaced policies and templates, plus cluster templates for cluster-wide installations. The controller checks resolved rules again. Remote grants require distinct namespaces and an exact Secret name. A scoped manager accepts grants originating only in its watched namespace.
+
+YAML and schema-validated JSON documents are limited to 256 KiB, depth 32 and 8,192 nodes. YAML aliases are rejected. Inline schemas are limited to 8,192 bytes, depth 32 and 512 nodes. Restrict schema authors even with these limits. The [restricted example](examples/secure-values.yaml) narrows the optional patch Role to named workloads using `mutationResourceNames`. Empty lists retain release-namespace scope when mutation is enabled.

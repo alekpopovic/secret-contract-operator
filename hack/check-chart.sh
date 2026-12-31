@@ -23,3 +23,6 @@ for invalid in workers=33 replicaCount=0 metrics.serviceMonitor=true podDisrupti
     exit 1
   fi
 done
+scoped=$(helm template contracts "$chart" --set allowWorkloadMutation=true -f examples/secure-values.yaml)
+grep -q 'resourceNames:' <<<"$scoped"
+grep -q -- '--require-signed-jwt' <<<"$scoped"

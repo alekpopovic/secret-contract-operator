@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -121,5 +122,26 @@ func TestPatternCacheBounds(t *testing.T) {
 	defer patterns.Unlock()
 	if len(patterns.entries) > 256 {
 		t.Fatal("unbounded cache")
+	}
+}
+
+func TestParsingBudgets(t *testing.T) {
+	if parsed, ok := yamlDocument([]byte("[]")); !ok || parsed == nil {
+		t.Fatal("valid YAML rejected")
+	}
+	if !ValidSchema("{}") || ValidSchema(strings.Repeat(" ", 8193)) || ValidSchema("[") {
+		t.Fatal("schema limits")
+	}
+	for _, raw := range []string{"- &a 1\n- *a", strings.Repeat("[", 36) + strings.Repeat("]", 36), strings.Repeat(" ", maxStructuredBytes+1)} {
+		if _, ok := yamlDocument([]byte(raw)); ok {
+			t.Fatal("unbounded YAML")
+		}
+	}
+	if conforms("{}", make([]byte, maxStructuredBytes+1)) || conforms("{}", []byte(strings.Repeat("[", 36)+strings.Repeat("]", 36))) {
+		t.Fatal("JSON limits")
+	}
+	n := 1
+	if bounded(map[string]any{"nested": true}, 0, &n) {
+		t.Fatal("node budget")
 	}
 }

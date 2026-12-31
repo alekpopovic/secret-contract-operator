@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
-	"io"
 	"net/url"
 	"slices"
 	"strings"
@@ -15,7 +14,6 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	schema "github.com/santhosh-tekuri/jsonschema/v6"
-	"go.yaml.in/yaml/v3"
 	"golang.org/x/crypto/ssh"
 
 	api "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
@@ -24,12 +22,8 @@ import (
 func structured(format api.SecretKeyFormat, b []byte) bool {
 	switch format {
 	case api.SecretKeyFormatYAML:
-		dec := yaml.NewDecoder(bytes.NewReader(b))
-		var doc any
-		if dec.Decode(&doc) != nil || doc == nil {
-			return false
-		}
-		return dec.Decode(&doc) == io.EOF
+		_, ok := yamlDocument(b)
+		return ok
 	case api.SecretKeyFormatDocker:
 		var config struct {
 			Auths map[string]map[string]any `json:"auths"`
@@ -62,22 +56,16 @@ type offline struct{}
 func (offline) Load(string) (any, error) { return nil, errors.New("external schema loading disabled") }
 
 func conforms(rule string, data []byte) bool {
-	doc, err := schema.UnmarshalJSON(strings.NewReader(rule))
-	if err != nil {
+	if len(data) > maxStructuredBytes {
 		return false
 	}
 	input, err := schema.UnmarshalJSON(bytes.NewReader(data))
-	if err != nil {
+	nodes := 8192
+	if err != nil || !bounded(input, 0, &nodes) {
 		return false
 	}
-	compiler := schema.NewCompiler()
-	compiler.UseLoader(offline{})
-	const location = "https://schema.invalid/local"
-	if compiler.AddResource(location, doc) != nil {
-		return false
-	}
-	compiled, err := compiler.Compile(location)
-	return err == nil && compiled.Validate(input) == nil
+	compiled := compileSchema(rule)
+	return compiled != nil && compiled.Validate(input) == nil
 }
 
 func extraChecks(rule api.SecretKeyRule, b []byte, data map[string][]byte, now time.Time) bool {
