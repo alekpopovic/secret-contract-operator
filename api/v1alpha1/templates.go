@@ -3,17 +3,23 @@ package v1alpha1
 import metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 type TemplateReference struct {
+	// Name of the selected rule template.
 	// +kubebuilder:validation:MinLength=1
 	Name string `json:"name"`
+	// Choose the local namespace or cluster scope.
 	// +kubebuilder:validation:Enum=SecretContractTemplate;ClusterSecretContractTemplate
 	// +kubebuilder:default=SecretContractTemplate
 	Kind string `json:"kind,omitempty"`
 }
 type PolicyReference struct {
+	// Name of a policy in the contract namespace.
 	// +kubebuilder:validation:MinLength=1
 	Name string `json:"name"`
 }
+
+// TemplateSpec defines reusable key requirements.
 type TemplateSpec struct {
+	// Key rules copied into the in-memory validation request.
 	// +kubebuilder:validation:MaxItems=128
 	// +kubebuilder:validation:MinItems=1
 	// +listType=map

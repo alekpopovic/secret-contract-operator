@@ -1,0 +1,14 @@
+/* Long API paths and CEL rules should wrap within their own cells. */
+table td code {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+table td {
+  vertical-align: top;
+}
+@media (max-width: 48rem) {
+  table {
+    display: block;
+    overflow-x: auto;
+  }
+}

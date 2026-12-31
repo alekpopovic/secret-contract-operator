@@ -59,6 +59,14 @@ manifests: controller-gen ## Generate WebhookConfiguration, ClusterRole and Cust
 generate: controller-gen ## Generate code containing DeepCopy, DeepCopyInto, and DeepCopyObject method implementations.
 	"$(CONTROLLER_GEN)" object:headerFile="hack/boilerplate.go.txt",year=$(YEAR) paths="./..."
 
+.PHONY: docs
+docs: manifests ## Generate the API reference from CRDs using PyYAML.
+	python3 hack/api-docs.py
+
+.PHONY: docs-site
+docs-site: docs ## Build and verify the documentation site with MkDocs.
+	mkdocs build --strict
+
 .PHONY: fmt
 fmt: ## Run go fmt against code.
 	go fmt ./...

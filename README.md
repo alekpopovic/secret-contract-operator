@@ -1,10 +1,28 @@
 # Secret Contract Operator
 
-Define the keys an application needs in a Kubernetes Secret. Secret references default to the contract namespace. The controller must never copy Secret contents to diagnostics or write to Secrets. Restrict contract authoring to trusted operators because validation outcomes can reveal information about data.
+[![Tests](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/test.yml)
+[![Kubernetes E2E](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/test-e2e.yml/badge.svg?branch=main)](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/test-e2e.yml)
+[![Lint](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/lint.yml)
+[![Documentation](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/alekpopovic/secret-contract-operator/actions/workflows/docs.yml)
 
-[Basic contract](examples/basic.yaml) · [Complete specification](config/samples/secrets_v1alpha1_secretcontract.yaml)
+Check that Kubernetes Secrets satisfy application requirements before deployment and after rotation. Define a `SecretContract` and use its `Ready` condition in GitOps, monitoring or a rollout check. External Secrets Operator, CSI synchronization or another producer continues to manage the Secret.
 
-Keys are required and non-empty by default. A missing optional key skips its checks. For present keys, explicit nonEmpty overrides policy.failIfKeyEmpty. Lengths count bytes, patterns use Go regexp syntax (anchor for full matches). JSON accepts any JSON value, URI requires an absolute URI and PEM expects nonempty encoded blocks. Format checks do not verify credentials, connectivity or trust.
+**Validation is the default.** The controller never writes Secrets. Workload patches require explicit authorization. Restrict contract authoring to trusted operators because validation outcomes can reveal information about data.
+
+[Get started](docs/index.md) · [Install with Helm](#install-with-helm) · [API reference](docs/api.md) · [Troubleshooting](docs/troubleshooting.md) · [Migration](docs/migration.md) · [Recovery](docs/recovery.md)
+
+## Choose a contract
+
+| Requirement | Example |
+| --- | --- |
+| Check presence, length, pattern and format | [Basic contract](examples/basic.yaml) |
+| Require an ExternalSecret to be ready | [ESO readiness](examples/external.yaml) |
+| Verify workload references without changing them | [Workloads](examples/workloads.yaml) |
+| Validate certificate and token lifetimes | [Expiry](examples/expiry.yaml) |
+| Use shared rules or advanced checks | [Templates](examples/templates.yaml) · [Advanced formats](examples/advanced.yaml) |
+| Combine policies and checks | [Combined example](config/samples/secrets_v1alpha1_secretcontract.yaml) |
+
+Keys are required and non-empty by default. A missing optional key skips its checks. For present keys, explicit nonEmpty overrides policy.failIfKeyEmpty. Lengths count bytes, patterns use Go regexp syntax (anchor for full matches). JSON accepts any JSON value, URI requires an absolute URI and PEM expects nonempty encoded blocks. Format checks cannot establish application connectivity. Configure the optional trust checks explicitly.
 
 Run the standalone rule tests with `go test ./internal/contract`.
 
@@ -24,7 +42,7 @@ flowchart LR
   R --> O[Events and metrics]
 ```
 
-The API is v1alpha1. Use a dedicated namespace while evaluating changes. See [security boundaries](SECURITY.md) and [contribution and release instructions](CONTRIBUTING.md).
+The API is v1alpha1. Use a dedicated namespace while evaluating changes. See [how reconciliation works](docs/architecture.md), [security boundaries](SECURITY.md) and [contribution and release instructions](CONTRIBUTING.md).
 
 ## Run locally
 
@@ -32,7 +50,7 @@ Development uses Go 1.27.5. The module, Make targets, CI, Docker and development
 
 With a development cluster as the current context, run `make install` and `make run`. In another terminal use `kubectl apply -f examples/basic.yaml`, then `kubectl describe scn webapp-database`. Inspect Ready, SecretExists, KeysValid, missingKeys and violations. Missing Secrets fail unless policy.failIfSecretMissing is false.
 
-A metadata-only Secret watch uses an index keyed by Secret namespace and name. The controller fetches referenced objects directly, rechecks every ten minutes and emits Events on Ready transitions. lastCheckedTime records checks at most once per minute for unchanged results. lastChangedTime records result changes. No Secret payload is stored in the informer cache. RBAC for listing Secrets still grants sensitive access. Run `make test` to install envtest binaries and exercise the API.
+A metadata-only Secret watch uses an index keyed by Secret namespace and name. The controller fetches referenced objects directly, rechecks simple local contracts roughly every ten minutes and emits Events on Ready transitions. lastCheckedTime records checks at most once per minute for unchanged results. lastChangedTime records result changes. No Secret payload is stored in the informer cache. RBAC for listing Secrets still grants sensitive access. Run `make test` to install envtest binaries and exercise the API.
 
 ## External Secrets Operator
 
@@ -46,10 +64,11 @@ A metadata-only Secret watch uses an index keyed by Secret namespace and name. T
 
 [Managed example](examples/rotation.yaml). Set rotation.maxAge to enforce an RFC3339 timestamp in the Secret annotation secret-contract.io/rotated-at (override with rotatedAtAnnotation). The producer must maintain it. Missing, future or invalid timestamps fail validation. The operator never rotates credentials.
 
-Workload writes require all of the following.
+Workload changes require explicit permission at each layer.
 
 * Start with `--allow-workload-mutation`. Apply `config/optional/role.yaml` and bind secret-contract-mutator via a RoleBinding only in trusted namespaces.
 * Enable injection.enabled and injection.managed for additive EnvFrom or EnvVars (required keys by name), or rotation.restartOnChange to request a rollout. Missing or invalid Secrets and failed required checks prevent writes. Mutation failures block Ready. Existing conflicting explicit variables are never overwritten. EnvFrom can change precedence and exposes all keys.
+* Annotate the workload metadata with `secret-contract.io/allow-mutation` listing the approved Secret names. See [consent and hardening](#workload-consent-and-hardening).
 * Restrict contract writers as tightly as workload admins. They can cause code to receive Secrets. Avoid competing controllers managing the same fields.
 
 On first valid observation the controller records a baseline per workload. Later resourceVersion changes, including metadata edits, update the pod template annotation secret-contract.io/secret-resource-version suffixed by a digest of the public Secret name (custom restartAnnotation keys must be unique). Rollout behavior depends on the workload strategy. OnDelete requires manual replacement. Injection itself may cause a rollout. Removing a contract does not undo changes.
@@ -60,9 +79,13 @@ Enable the [ServiceMonitor](config/prometheus/monitor.yaml) in config/default an
 
 Per-contract gauges show readiness, missing key count and rotation age sampled at evaluation. Aggregate counters measure failed evaluations and successful restart patches. Reconcile latency includes API calls. Controller-runtime exports queue and error metrics. No values, keys or provider messages appear in labels. Limit access to names and validation outcomes. Debug logs report counts and readiness only.
 
+[Expiry dashboard](examples/monitoring/tls.json) · [Rotation dashboard](examples/monitoring/rotation.json) · [Alertmanager routing](examples/monitoring/alertmanager.yaml) · [Runbook and SLOs](examples/monitoring/RUNBOOK.md)
+
+Lifetime gauges report the earliest parsed expiration per contract in whole seconds at evaluation. Last success and managed counts are process-local and reset on leader change. Replace the example receiver before deployment. Monitor the active leader as well as scrape health.
+
 ## Expiration
 
-[Expiry example](examples/expiry.yaml). TLSCertificate checks the validity interval of the first PEM certificate. JWT checks three compact parts, a declared algorithm and integer exp seconds. A warnBefore duration adds ExpiringSoon=True and a Warning Event before expiration while Ready can remain true. Expiration fails validation. These checks do not authenticate tokens, verify signatures, validate a certificate chain or compare private keys.
+[Expiry example](examples/expiry.yaml). TLSCertificate checks the validity interval of the first PEM certificate. JWT checks three compact parts, a declared algorithm and integer exp seconds. A warnBefore duration adds ExpiringSoon=True and a Warning Event before expiration while Ready can remain true. Expiration fails validation. Expiry checks alone do not authenticate tokens or certificates. Configure [additional validation](#additional-validation) for signatures, certificate chains and key matching.
 
 ## Local key checks
 
@@ -77,7 +100,7 @@ The CLI reads one Secret from standard input (up to 4 MiB), checks its name and 
 
 Use `--watch-namespace=default --workers=2` to watch one namespace. The binary defaults to all namespaces and two workers (range 1–32). Restrict RBAC separately. Leader election uses Leases. Controller-runtime rate limits API errors and retries with backoff. Dependency readiness is rechecked on a timer. Admission limits contracts to 128 rules, 32 workloads and 1024 characters per pattern. CEL rejects contradictory lengths, invalid duration policies and incomplete mutation settings.
 
-[Remote validation](examples/remote.yaml) is denied unless the manager has an exact, repeatable `--allow-secret-read=tenant/shared/db` grant (contract namespace, source namespace, Secret name) and RBAC permits the read. Grant only to fully trusted namespaces. Pattern checks can reveal information about contents. Use a resourceNames-restricted get Role in the source namespace with a scoped manager. Remote checks poll every minute outside watch scope. They cannot specify workload or ESO references or change workloads.
+[Remote validation](examples/remote.yaml) is denied unless the manager has an exact, repeatable `--allow-secret-read=tenant/shared/db` grant (contract namespace, source namespace, Secret name) and RBAC permits the read. Grant only to fully trusted namespaces. Remote contracts cannot include patterns or JSON Schema rules. Use a resourceNames-restricted get Role in the source namespace with a scoped manager. Remote checks poll every minute outside watch scope. They cannot specify workload or ESO references or change workloads.
 
 ## Optional admission
 
@@ -106,7 +129,7 @@ With at least two replicas, the default PodDisruptionBudget keeps one available 
 
 ## GitOps and secret stores
 
-Install the operator and CRD before applications. Preconfigure ESO and a SecretStore named vault or aws-secrets-manager with the appropriate provider, identity and permissions. Use one [Vault](examples/eso/vault.yaml) or [AWS Secrets Manager](examples/eso/aws-secrets-manager.yaml) example, adapting its remote path. The remote object should provide DATABASE_URL and DB_PASSWORD.
+Install the operator and its CRDs before applications. Preconfigure ESO and a SecretStore named vault or aws-secrets-manager with the appropriate provider, identity and permissions. Use one [Vault](examples/eso/vault.yaml) or [AWS Secrets Manager](examples/eso/aws-secrets-manager.yaml) example, adapting its remote path. The remote object should provide DATABASE_URL and DB_PASSWORD.
 
 * Argo CD users can merge the [health check](examples/gitops/argocd-health.yaml) into argocd-cm. In one Application use wave -2 for ESO, wave -1 for [the contract](examples/external.yaml) and wave 0 for workloads. A stale generation remains Progressing. A failed validation can require a sync retry.
 * Flux users can adapt the [Kustomizations](examples/gitops/flux.yaml) to their repository layout. The applications reconciliation depends on the contracts reconciliation. Use a Flux version supporting healthCheckExprs.
@@ -119,7 +142,7 @@ Run `make test-e2e` with Docker, Kind and kubectl. The suite creates a disposabl
 
 CI runs Kind with Kubernetes 1.35.5 and 1.36.1. Run `make test && python3 hack/coverage.py cover.out` for the per-package coverage gates. Unit tests, envtest and manager tests contribute to a single coverage profile.
 
-Run `bash examples/integration.sh` or dispatch the Integration workflow to test real ESO generation, leader failover, concurrent rotations and a Helm configuration upgrade and rollback in an isolated cluster. Docker, Go, Kind, kubectl, Helm 3 and Python 3 are required. Optional `LOAD=1000` or `LOAD=10000` measures initial convergence against one active manager. `LOAD=sharded` distributes 10,000 contracts among ten namespace-scoped managers. Timing includes resource creation and polling. These are smoke tests for reconciliation, not production capacity estimates.
+Run `bash examples/integration.sh` or dispatch the Integration workflow to test real ESO generation, leader failover, concurrent rotations and a Helm configuration upgrade and rollback in an isolated cluster. Docker, Go, Kind, kubectl, Helm 3 and Python 3 are required. Optional `LOAD=1000` or `LOAD=10000` measures initial convergence against one active manager. `LOAD=sharded` distributes 10,000 contracts among ten namespace-scoped managers. Timing includes resource creation and polling. Use these results to compare test runs. Measure production capacity separately.
 
 ## Delivery
 
@@ -154,6 +177,6 @@ Use [namespaced templates and policies](examples/templates.yaml) or a [cluster t
 
 A namespace Role cannot grant cluster template access. Explicitly bind a ClusterRole with get on selected clustersecretcontracttemplates via resourceNames, or use the cluster-wide installation. Restrict template editors like contract authors. The Go type for inline policy is now ValidationPolicy. The YAML policy fields are unchanged.
 
-[Expiry dashboard](examples/monitoring/tls.json) · [Rotation dashboard](examples/monitoring/rotation.json) · [Alertmanager routing](examples/monitoring/alertmanager.yaml) · [Runbook and SLOs](examples/monitoring/RUNBOOK.md)
+## Project documentation
 
-Lifetime gauges report the earliest parsed expiration per contract in whole seconds at evaluation. Last success and managed counts are process-local and reset on leader change. Replace the example receiver before deployment. Monitor the active leader as well as scrape health.
+Read the [changelog](CHANGELOG.md), [roadmap](ROADMAP.md) and [architecture decisions](docs/adr/0001-secret-access.md). Run `make docs` to regenerate the API reference and `make docs-site` for the searchable static site. See [Contributing](CONTRIBUTING.md) for dependencies and publication.

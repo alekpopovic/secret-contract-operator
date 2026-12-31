@@ -82,8 +82,10 @@ const (
 // +kubebuilder:validation:XValidation:rule="!has(self.rotation) || !has(self.rotation.restartOnChange) || !self.rotation.restartOnChange || (has(self.workloadRefs) && size(self.workloadRefs)>0)",message="restart requires workloadRefs"
 // +kubebuilder:validation:XValidation:rule="!has(self.injection) || !has(self.injection.managed) || !self.injection.managed || (self.injection.enabled && self.injection.mode in ['EnvVars','EnvFrom'] && has(self.workloadRefs) && size(self.workloadRefs)>0)",message="managed injection requires enabled EnvVars or EnvFrom and workloadRefs"
 type SecretContractSpec struct {
+	// Select a shared key rule set instead of inline requiredKeys.
 	// +optional
 	TemplateRef *TemplateReference `json:"templateRef,omitempty"`
+	// Use a SecretContractPolicy from this namespace instead of inline policy.
 	// +optional
 	PolicyRef *PolicyReference `json:"policyRef,omitempty"`
 	// Expected Kubernetes Secret type.
@@ -154,8 +156,10 @@ type SecretKeyRule struct {
 	// +optional
 	// +kubebuilder:validation:MaxLength=8192
 	JSONSchema string `json:"jsonSchema,omitempty"`
+	// Allow only these absolute URI schemes, compared case-insensitively.
 	// +optional
 	AllowedSchemes []string `json:"allowedSchemes,omitempty"`
+	// Allow only these exact URI hostnames without ports, compared case-insensitively.
 	// +optional
 	AllowedHosts []string `json:"allowedHosts,omitempty"`
 	// +optional
@@ -278,13 +282,13 @@ type RotationPolicy struct {
 	// +optional
 	MaxAge *metav1.Duration `json:"maxAge,omitempty"`
 
-	// rotatedAtAnnotation is the annotation used to read or write rotation timestamps.
+	// rotatedAtAnnotation identifies the producer-managed timestamp read by the controller.
 	// +kubebuilder:default:="secret-contract.io/rotated-at"
 	// +optional
 	RotatedAtAnnotation string `json:"rotatedAtAnnotation,omitempty"`
 
 	// restartAnnotation is the workload pod-template annotation used for opt-in restarts.
-	// The annotation value must be derived from Secret metadata such as resourceVersion, never Secret data.
+	// The default key is suffixed with a digest of the Secret name. The value is the Secret resourceVersion.
 	// +kubebuilder:default:="secret-contract.io/secret-resource-version"
 	// +optional
 	RestartAnnotation string `json:"restartAnnotation,omitempty"`
@@ -345,7 +349,7 @@ type SecretContractStatus struct {
 	// +optional
 	WorkloadStatuses []WorkloadContractStatus `json:"workloadStatuses,omitempty"`
 
-	// lastCheckedTime is when the controller last evaluated this contract.
+	// lastCheckedTime records a completed evaluation. Unchanged results update at most once a minute.
 	// +optional
 	LastCheckedTime *metav1.Time `json:"lastCheckedTime,omitempty"`
 	// LastChangedTime records changes to validation results.
@@ -406,6 +410,7 @@ type WorkloadContractStatus struct {
 	// Last valid Secret resourceVersion processed for opt-in restarts.
 	// +optional
 	SecretVersion string `json:"secretVersion,omitempty"`
+	// Workload identity associated with the last processed Secret version.
 	// +optional
 	WorkloadUID string `json:"workloadUID,omitempty"`
 
@@ -474,15 +479,21 @@ func init() {
 
 // TLSChecks selects certificate validation beyond checking dates.
 type TLSChecks struct {
-	Hostname    string `json:"hostname,omitempty"`
-	VerifyChain bool   `json:"verifyChain,omitempty"`
-	CAKey       string `json:"caKey,omitempty"`
-	PrivateKey  string `json:"privateKey,omitempty"`
+	// Check the leaf certificate against this DNS name or IP address.
+	Hostname string `json:"hostname,omitempty"`
+	// Verify the chain for server authentication using system roots unless caKey is set.
+	VerifyChain bool `json:"verifyChain,omitempty"`
+	// Key name containing trusted CA certificates in this Secret. Setting it enables chain verification.
+	CAKey string `json:"caKey,omitempty"`
+	// Key name in this Secret containing the private key to match with the leaf certificate.
+	PrivateKey string `json:"privateKey,omitempty"`
 }
 
 // JWTChecks selects claims and an optional pinned public verification key.
 type JWTChecks struct {
-	Issuer   string `json:"issuer,omitempty"`
+	// Require the exact issuer claim. Authentication also requires publicKey.
+	Issuer string `json:"issuer,omitempty"`
+	// Require this audience among the token audiences. Authentication also requires publicKey.
 	Audience string `json:"audience,omitempty"`
 	// Public PKIX PEM only. Never put signing material in a contract.
 	PublicKey string `json:"publicKey,omitempty"`
