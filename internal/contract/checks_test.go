@@ -145,3 +145,18 @@ func TestParsingBudgets(t *testing.T) {
 		t.Fatal("node budget")
 	}
 }
+
+func TestSchemaCache(t *testing.T) {
+	for i := range 70 {
+		rule := `{"minimum":` + strconv.Itoa(i) + "}"
+		first := compileSchema(rule)
+		if first == nil || first != compileSchema(rule) {
+			t.Fatal("schema compilation")
+		}
+	}
+	schemas.Lock()
+	defer schemas.Unlock()
+	if len(schemas.entries) > 64 {
+		t.Fatal("schema cache limit")
+	}
+}

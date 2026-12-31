@@ -1,0 +1,9 @@
+# Isolated capacity test only. Tune against local API limits.
+replicaCount: 1
+workers: 12
+kubeAPIQPS: 150
+kubeAPIBurst: 200
+watchSharedRules: true
+resources:
+  requests: {cpu: 250m, memory: 256Mi}
+  limits: {cpu: "2", memory: 1Gi}

@@ -80,7 +80,7 @@ func TestSharedRuleAdmission(t *testing.T) {
 		allowed    bool
 	}{
 		{localTemplate, `{"spec":{"requiredKeys":[{"name":"K","pattern":"["}]}}`, false},
-		{"ClusterSecretContractTemplate", `{"spec":{"requiredKeys":[{"name":"K","format":"JWT"}]}}`, false},
+		{clusterRuleKind, `{"spec":{"requiredKeys":[{"name":"K","format":"JWT"}]}}`, false},
 		{localTemplate, `{"spec":{"requiredKeys":[{"name":"K","jsonSchema":"{}"}]}}`, true},
 		{localTemplate, `{"spec":{}}`, false},
 		{"SecretContractPolicy", `{"spec":{"failIfKeyEmpty":true}}`, true},

@@ -51,7 +51,7 @@ func decodeAdmission(req admission.Request, c *api.SecretContract) bool {
 			c.Namespace = req.Namespace
 		}
 		return req.Namespace == "" || req.Namespace == c.Namespace
-	case "SecretContractTemplate", "ClusterSecretContractTemplate":
+	case "SecretContractTemplate", clusterRuleKind:
 		var obj api.SecretContractTemplate
 		if json.Unmarshal(req.Object.Raw, &obj) != nil || len(obj.Spec.RequiredKeys) == 0 {
 			return false

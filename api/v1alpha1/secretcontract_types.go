@@ -349,7 +349,7 @@ type SecretContractStatus struct {
 	// +optional
 	WorkloadStatuses []WorkloadContractStatus `json:"workloadStatuses,omitempty"`
 
-	// lastCheckedTime records a completed evaluation. Unchanged results update at most once a minute.
+	// lastCheckedTime records a completed evaluation. Unchanged results update at most once every five minutes.
 	// +optional
 	LastCheckedTime *metav1.Time `json:"lastCheckedTime,omitempty"`
 	// LastChangedTime records changes to validation results.

@@ -42,17 +42,19 @@ import (
 
 	api "github.com/alekpopovic/secret-contract-operator/api/v1alpha1"
 	"github.com/alekpopovic/secret-contract-operator/internal/contract"
+	"github.com/alekpopovic/secret-contract-operator/internal/rulewatch"
 )
 
 type SecretContractReconciler struct {
 	client.Client
-	Grants           map[string]bool
-	AllowMutation    bool
-	DisablePatterns  bool
-	RequireSignedJWT bool
-	Workers          int
-	Reader           client.Reader
-	Recorder         events.EventRecorder
+	WatchRules, ClusterRules bool
+	Grants                   map[string]bool
+	AllowMutation            bool
+	DisablePatterns          bool
+	RequireSignedJWT         bool
+	Workers                  int
+	Reader                   client.Reader
+	Recorder                 events.EventRecorder
 }
 
 // +kubebuilder:rbac:groups=secrets.platform.io,resources=secretcontracts,verbs=get;list;watch
@@ -208,7 +210,7 @@ func (r *SecretContractReconciler) publish(ctx context.Context, c *api.SecretCon
 	}
 	now := metav1.Now()
 	if equality.Semantic.DeepEqual(*old, c.Status) {
-		if old.LastCheckedTime != nil && now.Sub(old.LastCheckedTime.Time) < time.Minute {
+		if old.LastCheckedTime != nil && now.Sub(old.LastCheckedTime.Time) < 5*time.Minute {
 			return nil
 		}
 	} else {
@@ -269,6 +271,11 @@ func (r *SecretContractReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	for kind, obj := range map[string]client.Object{"Deployment": &apps.Deployment{}, "StatefulSet": &apps.StatefulSet{}, "DaemonSet": &apps.DaemonSet{}} {
 		b.WatchesMetadata(obj, r.mapDependency(kind), builder.WithPredicates(predicate.Funcs{UpdateFunc: workloadChanged}))
 	}
+	if r.WatchRules {
+		for kind, obj := range rulewatch.Resources(r.ClusterRules) {
+			b.WatchesMetadata(obj, r.mapDependency(kind))
+		}
+	}
 	groupKind := schema.GroupKind{Group: "external-secrets.io", Kind: "ExternalSecret"}
 	if mapping, err := mgr.GetRESTMapper().RESTMapping(groupKind); err == nil {
 		obj := &metav1.PartialObjectMetadata{}
@@ -282,9 +289,19 @@ const dependencyIndex = "contract.dependencies"
 
 func dependencies(o client.Object) []string {
 	c := o.(*api.SecretContract)
-	out := make([]string, 0, len(c.Spec.WorkloadRefs)+1)
+	out := make([]string, 0, len(c.Spec.WorkloadRefs)+3)
 	for _, ref := range c.Spec.WorkloadRefs {
 		out = append(out, string(ref.Kind)+"/"+c.Namespace+"/"+ref.Name)
+	}
+	if ref := c.Spec.TemplateRef; ref != nil {
+		if ref.Kind == clusterRuleKind {
+			out = append(out, ref.Kind+"/"+client.ObjectKey{Name: ref.Name}.String())
+		} else {
+			out = append(out, "SecretContractTemplate/"+c.Namespace+"/"+ref.Name)
+		}
+	}
+	if ref := c.Spec.PolicyRef; ref != nil {
+		out = append(out, "SecretContractPolicy/"+c.Namespace+"/"+ref.Name)
 	}
 	if ref := c.Spec.ExternalSecretRef; ref != nil {
 		out = append(out, "ExternalSecret/"+c.Namespace+"/"+ref.Name)

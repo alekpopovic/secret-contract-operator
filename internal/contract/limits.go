@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"strings"
+	"sync"
 
 	schema "github.com/santhosh-tekuri/jsonschema/v6"
 	"go.yaml.in/yaml/v3"
@@ -58,10 +59,32 @@ func yamlDocument(data []byte) (any, bool) {
 	return value, err == nil && value != nil
 }
 
+var schemas = struct {
+	sync.Mutex
+	entries map[string]*schema.Schema
+}{entries: make(map[string]*schema.Schema)}
+
 func compileSchema(rule string) *schema.Schema {
+	schemas.Lock()
+	compiled, ok := schemas.entries[rule]
+	schemas.Unlock()
+	if ok {
+		return compiled
+	}
 	if len(rule) > 8192 {
 		return nil
 	}
+	compiled = buildSchema(rule)
+	schemas.Lock()
+	if len(schemas.entries) >= 64 {
+		clear(schemas.entries)
+	}
+	schemas.entries[rule] = compiled
+	schemas.Unlock()
+	return compiled
+}
+
+func buildSchema(rule string) *schema.Schema {
 	doc, err := schema.UnmarshalJSON(strings.NewReader(rule))
 	nodes := 512
 	if err != nil || !bounded(doc, 0, &nodes) {

@@ -71,6 +71,11 @@ spec:
             {{- if .Values.admission.enabled }}
             - --webhook-cert-path=/webhook
             {{- end }}
+            - --kube-api-qps={{ .Values.kubeAPIQPS }}
+            - --kube-api-burst={{ .Values.kubeAPIBurst }}
+            {{- if .Values.watchSharedRules }}
+            - --watch-shared-rules
+            {{- end }}
             - --workers={{ .Values.workers }}
             {{- if .Values.namespaced }}
             - --watch-namespace={{ .Release.Namespace }}

@@ -71,7 +71,7 @@ func TestDependencyStates(t *testing.T) {
 	template := &api.ClusterSecretContractTemplate{Name: "platform", Spec: api.TemplateSpec{RequiredKeys: []api.SecretKeyRule{{Name: testKey}}}}
 	c := &api.SecretContract{Name: checkName, Namespace: testNS}
 	c.Spec.SecretRef.Name = checkName
-	c.Spec.TemplateRef = &api.TemplateReference{Name: "platform", Kind: "ClusterSecretContractTemplate"}
+	c.Spec.TemplateRef = &api.TemplateReference{Name: "platform", Kind: clusterRuleKind}
 	c.Spec.WorkloadRefs = []api.WorkloadReference{{Kind: api.WorkloadKindDaemonSet, Name: testApp}, {Kind: api.WorkloadKindStatefulSet, Name: testApp}}
 	c.Spec.ExternalSecretRef = &api.ExternalSecretReference{Name: checkName}
 	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(c, template).
@@ -205,5 +205,19 @@ func TestStatusConflictAndRecovery(t *testing.T) {
 	}
 	if _, ok := tracked.Load(key); ok {
 		t.Fatal("deleted contract retained")
+	}
+}
+
+func TestSharedIndexes(t *testing.T) {
+	c := &api.SecretContract{Namespace: testNS}
+	c.Spec.TemplateRef = &api.TemplateReference{Name: "common"}
+	c.Spec.PolicyRef = &api.PolicyReference{Name: "policy"}
+	indexed := dependencies(c)
+	if len(indexed) != 2 || indexed[0] != "SecretContractTemplate/default/common" || indexed[1] != "SecretContractPolicy/default/policy" {
+		t.Fatal("missing namespaced indexes")
+	}
+	c.Spec.TemplateRef.Kind = clusterRuleKind
+	if dependencies(c)[0] != "ClusterSecretContractTemplate/"+(client.ObjectKey{Name: "common"}).String() {
+		t.Fatal("missing cluster index")
 	}
 }

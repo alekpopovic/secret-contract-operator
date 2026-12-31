@@ -27,7 +27,7 @@ Scheduled recheck ───────────────────┘  
 2. The controller checks namespace grants and reads any selected template or policy into a working copy. It evaluates rule restrictions before reading Secret contents. See [Secret access](adr/0001-secret-access.md) and [shared rules](adr/0003-shared-rules.md).
 3. A direct API read supplies the current object. Validation checks key presence, byte lengths, formats and configured semantic checks. The controller also evaluates rotation age, ESO readiness and workload references when requested.
 4. Only an explicitly enabled, authorized workload can receive an additive reference or a restart annotation. See [workload consent](adr/0002-mutation.md). A successful patch does not guarantee rollout completion.
-5. Status reports the evaluated generation, condition reasons and key names. Transitions produce events. Stable results update `lastCheckedTime` at most once per minute, while `lastChangedTime` tracks changes in results. The status update does not increment the spec generation.
+5. Status reports the evaluated generation, condition reasons and key names. Transitions produce events. Stable results update `lastCheckedTime` at most once every five minutes, while `lastChangedTime` tracks changes in results. The status update does not increment the spec generation.
 
 ## Timing and failure modes
 

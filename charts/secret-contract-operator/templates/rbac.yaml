@@ -8,6 +8,9 @@ metadata:
 {{- if .Values.allowWorkloadMutation }}
 {{- $groups = append $groups (dict "kind" "Role" "file" "mutation.yaml" "id" "mutator") }}
 {{- end }}
+{{- if .Values.watchSharedRules }}
+{{- $groups = append $groups (dict "kind" $kind "file" "rule-watch.yaml" "id" "rule-watch") }}
+{{- end }}
 {{- if .Values.metrics.enabled }}
 {{- $groups = append $groups (dict "kind" "ClusterRole" "file" "metrics_auth_role.yaml" "id" "metrics") }}
 {{- end }}

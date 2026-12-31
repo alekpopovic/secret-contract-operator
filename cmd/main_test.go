@@ -42,7 +42,7 @@ func TestManager(t *testing.T) {
 	defer cancel()
 	done := make(chan int, 1)
 	go func() {
-		args := []string{"--watch-namespace=default", "--health-probe-bind-address=0",
+		args := []string{"--watch-namespace=default", "--watch-shared-rules", "--health-probe-bind-address=0",
 			"--allow-secret-read=default/shared/db"}
 		done <- run(ctx, flag.NewFlagSet("manager", flag.ContinueOnError), args,
 			func() *rest.Config { return rest.CopyConfig(cfg) })

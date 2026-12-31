@@ -50,7 +50,7 @@ Development uses Go 1.27.5. The module, Make targets, CI, Docker and development
 
 With a development cluster as the current context, run `make install` and `make run`. In another terminal use `kubectl apply -f examples/basic.yaml`, then `kubectl describe scn webapp-database`. Inspect Ready, SecretExists, KeysValid, missingKeys and violations. Missing Secrets fail unless policy.failIfSecretMissing is false.
 
-A metadata-only Secret watch uses an index keyed by Secret namespace and name. The controller fetches referenced objects directly, rechecks simple local contracts roughly every ten minutes and emits Events on Ready transitions. lastCheckedTime records checks at most once per minute for unchanged results. lastChangedTime records result changes. No Secret payload is stored in the informer cache. RBAC for listing Secrets still grants sensitive access. Run `make test` to install envtest binaries and exercise the API.
+A metadata-only Secret watch uses an index keyed by Secret namespace and name. The controller fetches referenced objects directly, rechecks simple local contracts roughly every ten minutes and emits Events on Ready transitions. lastCheckedTime records checks at most once every five minutes for unchanged results. lastChangedTime records result changes. No Secret payload is stored in the informer cache. RBAC for listing Secrets still grants sensitive access. Run `make test` to install envtest binaries and exercise the API.
 
 ## External Secrets Operator
 
@@ -190,3 +190,11 @@ A status conflict schedules a fresh evaluation after one to two seconds. Readine
 `--require-signed-jwt` (Helm `requireSignedJWT`) rejects JWT rules without a pinned public key. Configure only trusted keys. Admission covers namespaced policies and templates, plus cluster templates for cluster-wide installations. The controller checks resolved rules again. Remote grants require distinct namespaces and an exact Secret name. A scoped manager accepts grants originating only in its watched namespace.
 
 YAML and schema-validated JSON documents are limited to 256 KiB, depth 32 and 8,192 nodes. YAML aliases are rejected. Inline schemas are limited to 8,192 bytes, depth 32 and 512 nodes. Restrict schema authors even with these limits. The [restricted example](examples/secure-values.yaml) narrows the optional patch Role to named workloads using `mutationResourceNames`. Empty lists retain release-namespace scope when mutation is enabled.
+
+### Capacity tuning
+
+Set `--kube-api-qps` (1–500) and `--kube-api-burst` (1–1000) for each manager. Defaults remain 20 and 40. The [load-test configuration](examples/scale-values.yaml) uses a higher budget in an isolated cluster. A 64-entry cache retains only public compiled schemas. Unchanged status writes are limited to once per five minutes.
+
+Enable `--watch-shared-rules` with the additional generated rule-watch permissions, or set Helm `watchSharedRules=true`. This adds indexed metadata watches for local templates and policies, plus cluster templates for cluster-wide installations. Scheduled rechecks still run. Keep the option off when the operator should only read individually authorized rules.
+
+For a single-manager benchmark install a fresh Helm release named `load` in namespace `load` with the scaling file and a local image. In an isolated Kind context matching `kind-$KIND_CLUSTER` with a name starting `sco-ha-`, run `python3 hack/convergence.py`. It creates 10,000 contracts for one empty Secret, then invalidates and restores its rotation timestamp. Increase `ROTATION_CYCLES` for a soak test. The harness records transition percentiles and samples the kubelet CPU and memory summary when available. Only run it in a disposable cluster.

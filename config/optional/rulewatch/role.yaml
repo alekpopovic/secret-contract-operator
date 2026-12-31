@@ -1,0 +1,15 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: secret-contract-rule-watch
+rules:
+- apiGroups:
+  - secrets.platform.io
+  resources:
+  - clustersecretcontracttemplates
+  - secretcontractpolicies
+  - secretcontracttemplates
+  verbs:
+  - list
+  - watch

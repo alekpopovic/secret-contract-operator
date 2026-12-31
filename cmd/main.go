@@ -66,6 +66,9 @@ func main() {
 
 //nolint:gocyclo
 func run(ctx context.Context, fs *flag.FlagSet, args []string, config func() *rest.Config) int {
+	qps := fs.Int("kube-api-qps", 20, "API requests per second (1 to 500)")
+	burst := fs.Int("kube-api-burst", 40, "API client burst (1 to 1000)")
+	watchRules := fs.Bool("watch-shared-rules", false, "Enable indexed template and policy watches")
 	requireSignedJWT := fs.Bool("require-signed-jwt", false, "Require a pinned verification key on every JWT rule")
 	disablePatterns := fs.Bool("disable-patterns", false, "Reject regex checks")
 	var namespace string
@@ -193,6 +196,9 @@ func run(ctx context.Context, fs *flag.FlagSet, args []string, config func() *re
 	}
 
 	cacheOptions := cache.Options{ReaderFailOnMissingInformer: true}
+	if *qps < 1 || *qps > 500 || *burst < 1 || *burst > 1000 {
+		return 2
+	}
 	if workers < 1 || workers > 32 || (namespace != "" && len(validation.IsDNS1123Label(namespace)) != 0) {
 		setupLog.Error(nil, "Invalid workers or watch namespace")
 		return 2
@@ -201,8 +207,8 @@ func run(ctx context.Context, fs *flag.FlagSet, args []string, config func() *re
 		cacheOptions.DefaultNamespaces = map[string]cache.Config{namespace: {}}
 	}
 	cfg := config()
-	cfg.QPS = 20
-	cfg.Burst = 40
+	cfg.QPS = float32(*qps)
+	cfg.Burst = *burst
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:                 scheme,
 		Cache:                  cacheOptions,
@@ -229,9 +235,10 @@ func run(ctx context.Context, fs *flag.FlagSet, args []string, config func() *re
 	}
 
 	reconciler := &controller.SecretContractReconciler{
-		Client:           mgr.GetClient(),
-		AllowMutation:    allowMutation,
-		DisablePatterns:  *disablePatterns,
+		Client:          mgr.GetClient(),
+		AllowMutation:   allowMutation,
+		DisablePatterns: *disablePatterns,
+		WatchRules:      *watchRules, ClusterRules: namespace == "",
 		RequireSignedJWT: *requireSignedJWT,
 		Workers:          workers,
 		Grants:           grants,

@@ -76,7 +76,7 @@ Generated from the served Kubernetes CRDs by `make docs`. Each required field ap
 | `status.externalSecretStatus.ready` | boolean | Yes | ready indicates whether the ExternalSecret-like object is ready. |
 | `status.externalSecretStatus.reason` | string | No | reason is a short machine-readable reason. |
 | `status.lastChangedTime` | string | No | LastChangedTime records changes to validation results.<br>Format <code>date-time</code> |
-| `status.lastCheckedTime` | string | No | lastCheckedTime records a completed evaluation. Unchanged results update at most once a minute.<br>Format <code>date-time</code> |
+| `status.lastCheckedTime` | string | No | lastCheckedTime records a completed evaluation. Unchanged results update at most once every five minutes.<br>Format <code>date-time</code> |
 | `status.missingKeys` | string[] | No | missingKeys contains required key names that were not present. |
 | `status.observedGeneration` | integer | No | observedGeneration is the most recent generation observed by the controller.<br>Format <code>int64</code> |
 | `status.secretName` | string | No | secretName is the referenced Secret name observed by the controller. |

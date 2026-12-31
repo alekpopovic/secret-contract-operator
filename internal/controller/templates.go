@@ -32,7 +32,7 @@ func (r *SecretContractReconciler) resolve(ctx context.Context, c *api.SecretCon
 			return false
 		}
 		c.Spec.RequiredKeys = obj.Spec.RequiredKeys
-	case "ClusterSecretContractTemplate":
+	case clusterRuleKind:
 		obj := &api.ClusterSecretContractTemplate{}
 		if r.Reader.Get(ctx, client.ObjectKey{Name: ref.Name}, obj) != nil || !obj.DeletionTimestamp.IsZero() {
 			return false
@@ -43,3 +43,5 @@ func (r *SecretContractReconciler) resolve(ctx context.Context, c *api.SecretCon
 	}
 	return len(c.Spec.RequiredKeys) > 0
 }
+
+const clusterRuleKind = "ClusterSecretContractTemplate"

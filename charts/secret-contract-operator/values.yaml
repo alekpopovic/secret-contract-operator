@@ -6,6 +6,9 @@ replicaCount: 2
 # Restrict watches and data permissions to the release namespace.
 namespaced: true
 workers: 2
+kubeAPIQPS: 20
+kubeAPIBurst: 40
+watchSharedRules: false
 allowWorkloadMutation: false
 resources:
   requests: {cpu: 10m, memory: 64Mi}
