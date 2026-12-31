@@ -208,3 +208,9 @@ JWT rules support `subject`, `requireIssuedAt`, `requireNotBefore` and non-null 
 ### Capacity metrics
 
 `secretcontract_evaluations_total` counts readiness decisions before publication. `secretcontract_status_writes_total` distinguishes successful updates, conflicts and errors. An unchanged status can skip a write. `secretcontract_active_leader` identifies the manager running leader tasks. The [capacity dashboard](examples/monitoring/capacity.json) shows queue depth, p95/p99 processing time, CPU and memory. The [alerts](examples/monitoring/rules.yaml) include token expiry, loss of leadership, stalled work and failed status updates.
+
+### Failover and outage tests
+
+`bash examples/resilience.sh` creates a private three-node Kind cluster. It evicts the leader through a selector-scoped node drain, checks the disruption budget, changes the rotation metadata and verifies the new Lease holder and pod template. It pauses the disposable control plane for 20 seconds and verifies recovery. The final loop checks each rollout for 120 seconds by default. Use `SOAK_SECONDS=3600` for an hour or choose a duration in the Integration workflow. Never point the helper at an existing application cluster.
+
+After installing the OpenShift configuration in a dedicated test project, set `OPENSHIFT_CONTEXT`, `TEST_NAMESPACE` and `RELEASE` and run `bash hack/check-openshift.sh`. It inspects assigned UIDs, SCC, service CA injection and ServiceMonitor settings without reading Secret contents. Verify live target health separately in user workload monitoring.

@@ -2,6 +2,14 @@ name: Integration
 on:
   workflow_dispatch:
     inputs:
+      resilience:
+        description: Run three-node drain and outage tests in a disposable cluster
+        type: boolean
+        default: false
+      soak:
+        description: Additional rotation test duration in seconds
+        type: choice
+        options: ['120', '900', '3600']
       load:
         description: Contracts per manager or sharded across ten managers
         type: choice
@@ -12,7 +20,7 @@ permissions:
 jobs:
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -27,3 +35,8 @@ jobs:
       - run: bash examples/integration.sh
         env:
           LOAD: ${{ inputs.load }}
+      - name: Exercise lease transfer and recovery
+        if: inputs.resilience
+        run: bash examples/resilience.sh
+        env:
+          SOAK_SECONDS: ${{ inputs.soak }}
